@@ -643,6 +643,16 @@ export const clinicPhysioApi = {
     return data?.data ?? data;
   },
 
+  /**
+   * Replaces the whole list (max 5; [] clears it) — the only way to edit or
+   * remove a saved surgery. The old list is written to the audit log first.
+   * Answers with the saved list, sorted by order.
+   */
+  replaceSurgeries: async (id: string, surgeries: SurgeryDto[]) => {
+    const { data } = await apiClient.put(`/physio/cases/${id}/medical-history/surgeries`, { surgeries });
+    return data?.data ?? data;
+  },
+
   submitGoals: async (id: string, dto: GoalsDto) => {
     const { data } = await apiClient.post(`/physio/cases/${id}/goals`, dto);
     return data?.data ?? data;

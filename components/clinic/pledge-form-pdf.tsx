@@ -11,6 +11,9 @@ export interface PledgeFormPdfData {
   /** Drawn, uploaded, or on-file patient signature. URL or data URI. */
   signatureUrl?: string;
   date?: Date;
+  /** What was delivered: a prosthesis (default) or an orthosis, which names it
+   *  "المقوّم" throughout the text. */
+  device?: "prosthesis" | "orthosis";
 }
 
 const AR = {
@@ -38,6 +41,15 @@ const AR = {
   signature: " : التوقيع",
   date: " : التاريخ",
 };
+
+/** The same text for an orthosis: every mention of the limb names the orthosis. */
+const textFor = (device: PledgeFormPdfData["device"]): typeof AR =>
+  device !== "orthosis" ? AR : Object.fromEntries(
+    Object.entries(AR).map(([k, v]) => [k, v
+      .replace(/الطرف الصناعي/g, "المقوّم")
+      .replace(/للطرف/g, "للمقوّم")
+      .replace(/الطرف/g, "المقوّم")]),
+  ) as typeof AR;
 
 const EN_LABELS = {
   fullName: "Full Name/Guardian Name",
@@ -71,6 +83,7 @@ const s = StyleSheet.create({
 });
 
 const PledgeFormPdfDoc = ({ data }: { data: PledgeFormPdfData }) => {
+  const AR = textFor(data.device);
   const name = (data.patientName ?? "").trim();
   const d = data.date ?? new Date();
   const dateLine = `${String(d.getDate()).padStart(2, "0")} / ${String(d.getMonth() + 1).padStart(2, "0")} / ${d.getFullYear()}`;

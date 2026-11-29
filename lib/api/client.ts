@@ -173,7 +173,9 @@ apiClient.interceptors.response.use(
         // Network errors, timeouts, and server errors (5xx) should NOT cause logout —
         // they are transient and the current token may still be valid.
         const refreshStatus = refreshError?.response?.status;
-        const isDefinitiveAuthFailure = refreshStatus === 401 || refreshStatus === 403;
+        // No refresh token stored at all is as final as a rejected one.
+        const isDefinitiveAuthFailure =
+          refreshStatus === 401 || refreshStatus === 403 || refreshError?.code === "NO_REFRESH_TOKEN";
 
         if (isDefinitiveAuthFailure) {
           console.error('❌ Token refresh failed — session expired, logging out');

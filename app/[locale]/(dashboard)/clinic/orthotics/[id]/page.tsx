@@ -8,6 +8,9 @@ import { ArrowRight, Check, Download, Loader2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CaseStatusBadge } from "@/components/clinic/case-status-badge";
+import { OrthoticsFinalEvaluationTab } from "@/components/clinic/orthotics-final-evaluation-tab";
+import { OrthoticsFinalDeliveryTab } from "@/components/clinic/orthotics-final-delivery-tab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ActionGuard } from "@/components/permissions/action-guard";
@@ -156,6 +159,7 @@ export default function OrthoticsReceptionPage() {
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-xl font-bold">{patientName}</h1>
             {patientNumber && <Badge variant="outline" className="font-mono text-xs">{patientNumber}</Badge>}
+            {reception.status && <CaseStatusBadge status={reception.status} />}
             <span className="text-xs text-muted-foreground">
               {fmt(reception.createdAt)}
               {reception.createdByName && <> · استقبله: {reception.createdByName}</>}
@@ -184,6 +188,8 @@ export default function OrthoticsReceptionPage() {
               <TabsTrigger value="fitting" className={TAB_CLASS}>العرض الفني</TabsTrigger>
               <TabsTrigger value="measurement" className={TAB_CLASS}>ورق القياس</TabsTrigger>
               <TabsTrigger value="sessions" className={TAB_CLASS}>المتابعة</TabsTrigger>
+              <TabsTrigger value="final_evaluation" className={TAB_CLASS}>التقييم النهائي</TabsTrigger>
+              <TabsTrigger value="final_delivery" className={TAB_CLASS}>التسليم النهائي</TabsTrigger>
             </>
           )}
         </TabsList>
@@ -279,6 +285,19 @@ export default function OrthoticsReceptionPage() {
             reception={reception}
             canEdit={can(PERMISSIONS.CLINIC_ORTHOTICS.EDIT)}
             canView={can(PERMISSIONS.CLINIC_ORTHOTICS.VIEW)}
+          />
+        </TabsContent>
+
+        <TabsContent value="final_evaluation" className="mt-4">
+          <OrthoticsFinalEvaluationTab receptionId={reception.id} canEdit={can(PERMISSIONS.CLINIC_ORTHOTICS.EDIT)} />
+        </TabsContent>
+
+        <TabsContent value="final_delivery" className="mt-4">
+          <OrthoticsFinalDeliveryTab
+            receptionId={reception.id}
+            patientId={reception.patientId}
+            patientName={patientName === "—" ? "" : patientName}
+            canEdit={can(PERMISSIONS.CLINIC_ORTHOTICS.EDIT)}
           />
         </TabsContent>
       </Tabs>

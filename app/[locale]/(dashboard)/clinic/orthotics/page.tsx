@@ -17,7 +17,8 @@ import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Pagination } from "@/components/shared/pagination";
 import { ClinicCountChips } from "@/components/clinic/clinic-count-chips";
-import { sectionsFilled } from "@/components/clinic/orthotics-labels";
+import { ORTHOTICS_STATUSES, sectionsFilled } from "@/components/clinic/orthotics-labels";
+import { CaseStatusBadge } from "@/components/clinic/case-status-badge";
 import { useOrthoticsMyPatients, useOrthoticsReceptions } from "@/lib/hooks/use-clinic-orthotics";
 import { useEmployeesBasicList, useMyEmployee } from "@/lib/hooks/use-employees";
 import { usePermissions } from "@/lib/hooks/use-permissions";
@@ -55,6 +56,7 @@ export default function OrthoticsListPage() {
   const [assignFilter, setAssignFilter] = useState<"all" | "assigned" | "unassigned">("all");
   // Suitability decision is three-state: true / false / null (not decided yet).
   const [suitabilityFilter, setSuitabilityFilter] = useState<"all" | "suitable" | "unsuitable" | "undecided">("all");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
 
   // المشرفون يرون كل مرضى القسم؛ من عداهم يرى الاستقبالات المعيَّن عليها فقط.
   const { hasRole, isAdmin } = usePermissions();
@@ -88,6 +90,7 @@ export default function OrthoticsListPage() {
     if (suitabilityFilter === "suitable" && r.isSuitable !== true) return false;
     if (suitabilityFilter === "unsuitable" && r.isSuitable !== false) return false;
     if (suitabilityFilter === "undecided" && r.isSuitable != null) return false;
+    if (statusFilter !== "all" && r.status !== statusFilter) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     const name = `${r.patient?.firstName ?? ""} ${r.patient?.lastName ?? ""}`.toLowerCase();
@@ -155,6 +158,13 @@ export default function OrthoticsListPage() {
             <SelectItem value="undecided">{t("suitabilityUndecided")}</SelectItem>
           </SelectContent>
         </Select>
+        <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل الحالات</SelectItem>
+            {ORTHOTICS_STATUSES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="rounded-md border">
@@ -174,6 +184,7 @@ export default function OrthoticsListPage() {
               <TableRow>
                 <TableHead>{t("colPatientNumber")}</TableHead>
                 <TableHead>{t("colPatient")}</TableHead>
+                <TableHead>الحالة</TableHead>
                 <TableHead>{t("colGuardian")}</TableHead>
                 <TableHead>{t("colPractitioners")}</TableHead>
                 <TableHead>{t("colAssessments")}</TableHead>
@@ -194,6 +205,9 @@ export default function OrthoticsListPage() {
                       {r.patient?.patientNumber ?? "—"}
                     </TableCell>
                     <TableCell>{`${r.patient?.firstName ?? ""} ${r.patient?.lastName ?? ""}`.trim() || "—"}</TableCell>
+                    <TableCell>
+                      {r.status ? <CaseStatusBadge status={r.status} /> : <span className="text-muted-foreground">—</span>}
+                    </TableCell>
                     <TableCell className="text-sm">
                       {r.guardianName
                         ? <>{r.guardianName}{r.guardianRelation && <span className="text-muted-foreground"> ({r.guardianRelation})</span>}</>

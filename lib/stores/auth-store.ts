@@ -128,7 +128,9 @@ export const useAuthStore = create<AuthState>()(
       refreshAccessToken: async () => {
         const { refreshToken } = get();
         if (!refreshToken) {
-          throw new Error("No refresh token available");
+          // Nothing to renew with: the session is over, not a passing network
+          // problem — tagged so the API client logs out instead of retrying.
+          throw Object.assign(new Error("No refresh token available"), { code: "NO_REFRESH_TOKEN" });
         }
         try {
           const response = await authApi.refresh(refreshToken);

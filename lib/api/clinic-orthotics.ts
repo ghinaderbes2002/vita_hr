@@ -170,6 +170,9 @@ export interface OrthoticsReception
     Omit<OrthoticsProsthetistAssessment, "prosthetistOpinion"> {
   id: string;
   patientId: string;
+  /** Set by the API from what has been saved: reception → examination → examined
+   *  (physio + prosthetist) → measured → ready (final evaluation) → delivered. */
+  status?: "INTAKE" | "ASSESSMENT" | "COMMITTEE_REVIEW" | "FITTING" | "FINAL_REVIEW" | "DELIVERED" | null;
   /** Resolved by the API from the patients service on GET / POST. */
   patient?: { id?: string; firstName?: string; lastName?: string; patientNumber?: string } | null;
   guardianName?: string | null;
@@ -283,6 +286,35 @@ export const isOrthoticsAttachmentType = (mime: string) =>
 
 const BASE = "/orthotics/receptions";
 
+/**
+ * The reception's final evaluation: the committee's closing opinions, the
+ * medical director's approval and the manager's audit, as in prosthetics. Each
+ * part is saved on its own, so every field is optional and sent only when set.
+ */
+export interface OrthoticsFinalEvaluation {
+  physioOpinion?: string | null;
+  departmentHeadOpinion?: string | null;
+  prosthetistOpinion?: string | null;
+  expertOpinion?: string | null;
+  readyForDelivery?: boolean | null;
+  needsFollowUp?: boolean | null;
+  followUpPlan?: string | null;
+  medicalDirectorNotes?: string | null;
+  managerNotes?: string | null;
+  patientFileComplete?: boolean | null;
+  updatedAt?: string | null;
+}
+
+/** The reception's final delivery: when the patient left with the orthosis and
+ *  who fitted it. The parts are the ones listed in the technical offer. */
+export interface OrthoticsFinalDelivery {
+  exitDate?: string | null;
+  deliveredCount?: number | null;
+  technicianId?: string | null;
+  createdByName?: string | null;
+  updatedAt?: string | null;
+}
+
 // ── العرض الفني: قطع ومكوّنات المقوّم ─────────────────────────────────────────
 // Same contract as the prosthetics components, on the reception as a whole.
 
@@ -376,6 +408,30 @@ export const clinicOrthoticsApi = {
   saveSuitability: async (id: string, dto: OrthoticsSuitabilityDto): Promise<OrthoticsReception> => {
     const { data } = await apiClient.patch(`${BASE}/${id}/suitability`, dto);
     return unwrap(data) as OrthoticsReception;
+  },
+
+  /** null until something is saved. */
+  getFinalEvaluation: async (id: string): Promise<OrthoticsFinalEvaluation | null> => {
+    const { data } = await apiClient.get(`${BASE}/${id}/final-evaluation`);
+    return (unwrap(data) as OrthoticsFinalEvaluation | null) ?? null;
+  },
+
+  /** Partial: only the fields sent change. Creates the record on first save. */
+  saveFinalEvaluation: async (id: string, dto: OrthoticsFinalEvaluation): Promise<OrthoticsFinalEvaluation> => {
+    const { data } = await apiClient.patch(`${BASE}/${id}/final-evaluation`, dto);
+    return unwrap(data) as OrthoticsFinalEvaluation;
+  },
+
+  /** null until something is saved. */
+  getFinalDelivery: async (id: string): Promise<OrthoticsFinalDelivery | null> => {
+    const { data } = await apiClient.get(`${BASE}/${id}/final-delivery`);
+    return (unwrap(data) as OrthoticsFinalDelivery | null) ?? null;
+  },
+
+  /** Partial; creates the record on first save. */
+  saveFinalDelivery: async (id: string, dto: OrthoticsFinalDelivery): Promise<OrthoticsFinalDelivery> => {
+    const { data } = await apiClient.patch(`${BASE}/${id}/final-delivery`, dto);
+    return unwrap(data) as OrthoticsFinalDelivery;
   },
 
   /** Newest visit first. */

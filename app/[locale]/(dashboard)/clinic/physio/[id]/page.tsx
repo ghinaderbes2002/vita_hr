@@ -20,6 +20,7 @@ import {
   Bell,
   ArrowLeftRight,
   UserPlus,
+  X,
 } from "lucide-react";
 import { AssignTherapistDialog } from "@/components/clinic/assign-therapist-dialog";
 import { Button } from "@/components/ui/button";
@@ -68,7 +69,7 @@ import {
   useSubmitPainMap,
   useConvertDoctorExam,
   useSubmitMedicalHistory,
-  useAddPhysioSurgery,
+  useReplacePhysioSurgeries,
   useSubmitPhysioGoals,
   useSubmitPosturalAssessment,
   useSubmitTreatmentPlan,
@@ -331,7 +332,7 @@ export default function PhysioCasePage() {
   const [assignOpen, setAssignOpen] = useState(false);
   const [finishExamOpen, setFinishExamOpen] = useState(false);
   const submitHistory = useSubmitMedicalHistory();
-  const addSurgery = useAddPhysioSurgery();
+  const replaceSurgeries = useReplacePhysioSurgeries();
   const submitGoals = useSubmitPhysioGoals();
   const submitPostural = useSubmitPosturalAssessment();
   const submitPlan = useSubmitTreatmentPlan();
@@ -1159,33 +1160,37 @@ export default function PhysioCasePage() {
   });
 
   const handleSaveHistory = async () => {
-    // Only POST surgeries that don't already exist in the backend (prevent duplicates)
-    const existingSurgeryNames = new Set(
-      ((c.medicalHistory as any)?.surgeries ?? []).map((s: any) =>
-        s.name?.trim().toLowerCase(),
-      ),
-    );
-    // `order` is the row's place in the form. It used to be counted after the
-    // filter, so a row added under saved ones was stored as order 1 and moved to
-    // the top on reload, pushing the last row past the five shown.
-    const surgeriesFiltered = surgeries
-      .map((s, i) => ({ s, order: i + 1 }))
-      .filter(
-        ({ s }) =>
-          s.name.trim() &&
-          !existingSurgeryNames.has(s.name.trim().toLowerCase()),
-      )
-      .map(({ s, order }) => ({
-        name: s.name,
-        type: s.type || undefined,
-        date: s.date || undefined,
-        order,
+    // The surgeries are saved as one list that replaces the stored one, so an
+    // edited or cleared row is kept too (adding row by row could only append).
+    // A row needs its name; one left with only a type or date is pointed out.
+    const nameless = surgeries.some((s) => !s.name.trim() && (s.type.trim() || s.date.trim()));
+    if (nameless) {
+      toast.error("اكتب اسم العملية لكل سطر فيه نوع أو تاريخ، أو امسح السطر");
+      return;
+    }
+    const nextSurgeries = surgeries
+      .filter((s) => s.name.trim())
+      .map((s, i) => ({
+        name: s.name.trim(),
+        type: s.type.trim() || undefined,
+        date: s.date.trim() || undefined,
+        order: i + 1,
       }));
+    const savedSurgeries = [...((c.medicalHistory as any)?.surgeries ?? [])]
+      .sort((a: any, b: any) => (a?.order ?? 0) - (b?.order ?? 0))
+      .map((s: any, i: number) => ({
+        name: (s.name ?? "").trim(),
+        type: (s.type ?? "").trim() || undefined,
+        date: s.date ? String(s.date).slice(0, 10) : undefined,
+        order: i + 1,
+      }));
+    // Only when something changed — every replace is written to the audit log.
+    const surgeriesChanged = JSON.stringify(nextSurgeries) !== JSON.stringify(savedSurgeries);
 
     await submitHistory.mutateAsync({ id, dto: buildHistoryDto() });
 
-    for (const s of surgeriesFiltered) {
-      await addSurgery.mutateAsync({ id, dto: s });
+    if (surgeriesChanged) {
+      await replaceSurgeries.mutateAsync({ id, surgeries: nextSurgeries });
     }
 
     // Last step of the intake form — hands over to the physiotherapist form. A
@@ -2539,7 +2544,19 @@ export default function PhysioCasePage() {
                     </div>
                     <div className="space-y-1">
                       <Label className="text-xs">{t("medicalHistory.surgeryDate")}</Label>
-                      <Input value={s.date} onChange={(e) => setSurgeries((arr) => arr.map((x, j) => j === i ? { ...x, date: e.target.value } : x))} />
+                      <div className="flex gap-1">
+                        <Input value={s.date} onChange={(e) => setSurgeries((arr) => arr.map((x, j) => j === i ? { ...x, date: e.target.value } : x))} />
+                        {(s.name || s.type || s.date) && (
+                          <Button
+                            type="button" variant="ghost" size="icon"
+                            className="h-9 w-9 shrink-0 text-muted-foreground hover:text-destructive"
+                            title="مسح هذه العملية"
+                            onClick={() => setSurgeries((arr) => arr.map((x, j) => j === i ? { name: "", type: "", date: "" } : x))}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}

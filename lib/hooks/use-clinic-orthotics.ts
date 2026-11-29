@@ -11,6 +11,8 @@ import {
   OrthoticsSuitabilityDto,
   OrthoticsFollowUpDto,
   AddOrthoticsComponentDto,
+  OrthoticsFinalEvaluation,
+  OrthoticsFinalDelivery,
 } from "@/lib/api/clinic-orthotics";
 
 type ApiError = { response?: { data?: { message?: string; error?: { message?: string } } } };
@@ -209,6 +211,50 @@ export function useSaveOrthoticsSuitability() {
       toast.success("حُفظ قرار اللجنة");
     },
     onError: (e) => toast.error(errMsg(e, "تعذّر حفظ قرار اللجنة")),
+  });
+}
+
+const finalEvalKey = (id: string) => ["orthotics-final-evaluation", id];
+
+export function useOrthoticsFinalEvaluation(id: string, enabled = true) {
+  return useQuery({
+    queryKey: finalEvalKey(id),
+    queryFn: () => clinicOrthoticsApi.getFinalEvaluation(id),
+    enabled: !!id && enabled,
+  });
+}
+
+export function useSaveOrthoticsFinalEvaluation(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (dto: OrthoticsFinalEvaluation) => clinicOrthoticsApi.saveFinalEvaluation(id, dto),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: finalEvalKey(id) });
+      toast.success("حُفظ التقييم النهائي");
+    },
+    onError: (e) => toast.error(errMsg(e, "تعذّر حفظ التقييم النهائي")),
+  });
+}
+
+const finalDeliveryKey = (id: string) => ["orthotics-final-delivery", id];
+
+export function useOrthoticsFinalDelivery(id: string, enabled = true) {
+  return useQuery({
+    queryKey: finalDeliveryKey(id),
+    queryFn: () => clinicOrthoticsApi.getFinalDelivery(id),
+    enabled: !!id && enabled,
+  });
+}
+
+export function useSaveOrthoticsFinalDelivery(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (dto: OrthoticsFinalDelivery) => clinicOrthoticsApi.saveFinalDelivery(id, dto),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: finalDeliveryKey(id) });
+      toast.success("حُفظ التسليم النهائي");
+    },
+    onError: (e) => toast.error(errMsg(e, "تعذّر حفظ التسليم النهائي")),
   });
 }
 

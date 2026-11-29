@@ -246,6 +246,20 @@ export function prosthetistAssessmentOf(r: OrthoticsReception): OrthoticsProsthe
 }
 
 /** Which of the three sections hold anything yet — drives the progress badges. */
+/**
+ * The reception's stage, worked out by the API from what has been saved. The
+ * codes are the prosthetics ones, so the shared status badge shows them.
+ */
+export const ORTHOTICS_STATUSES = [
+  { value: "INTAKE", label: "استقبال" },
+  { value: "ASSESSMENT", label: "معاينة" },
+  { value: "COMMITTEE_REVIEW", label: "تمت المعاينة" },
+  { value: "FITTING", label: "أخذ قياس" },
+  { value: "FINAL_REVIEW", label: "جاهز للتسليم" },
+  { value: "DELIVERED", label: "تم التسليم" },
+] as const;
+export type OrthoticsStatus = (typeof ORTHOTICS_STATUSES)[number]["value"];
+
 export function sectionsFilled(r: OrthoticsReception) {
   const d = doctorAssessmentOf(r);
   const p = physioAssessmentOf(r);

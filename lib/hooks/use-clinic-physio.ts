@@ -198,6 +198,18 @@ export function useAddPhysioSurgery() {
   });
 }
 
+export function useReplacePhysioSurgeries() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, surgeries }: { id: string; surgeries: SurgeryDto[] }) =>
+      clinicPhysioApi.replaceSurgeries(id, surgeries),
+    onSuccess: (_, { id }) => {
+      qc.invalidateQueries({ queryKey: ["clinic-physio-case", id] });
+    },
+    onError: (e: any) => toast.error(e?.response?.data?.message || e?.response?.data?.error?.message || "فشل حفظ العمليات الجراحية"),
+  });
+}
+
 export function useSubmitPhysioGoals() {
   const qc = useQueryClient();
   return useMutation({

@@ -229,6 +229,8 @@ export const PERMISSIONS = {
     READ: "job-applications:read",
     UPDATE: "job-applications:update",
     CEO_APPROVE: "job-applications:ceo-approve",
+    /** استلام إشعار بكل طلب توظيف جديد — يُمنح صراحةً، منفصلة عن القراءة. */
+    NOTIFY_NEW: "job-applications:notify-new",
   },
 
   BIOMETRIC_DEVICES: {
