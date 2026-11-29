@@ -14,6 +14,15 @@ import {
 
 // New mail arrives on its own, so the inbox keeps polling — it used to ride
 // on the global default that has since been removed.
+/** The server's attachment rules; they change only with a deploy. */
+export function useMailAllowedTypes() {
+  return useQuery({
+    queryKey: ["mail-allowed-types"],
+    queryFn: () => mailApi.getAllowedAttachmentTypes(),
+    staleTime: 60 * 60 * 1000,
+  });
+}
+
 export function useInbox(params?: MailQueryParams) {
   return useQuery({
     queryKey: ["mail", "inbox", params],

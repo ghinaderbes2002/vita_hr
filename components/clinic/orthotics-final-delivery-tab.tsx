@@ -111,6 +111,10 @@ export function OrthoticsFinalDeliveryTab({
                 <SelectContent>
                   <SelectItem value="none">— غير محدد —</SelectItem>
                   {technicians.map((e) => <SelectItem key={e.id} value={e.id}>{e.firstNameAr} {e.lastNameAr}</SelectItem>)}
+                  {/* A technician since moved out of the department still shows by name. */}
+                  {form.technicianId && !technicians.some((e) => e.id === form.technicianId) && (
+                    <SelectItem value={form.technicianId}>{data?.technicianName ?? "—"}</SelectItem>
+                  )}
                 </SelectContent>
               </Select>
             </div>

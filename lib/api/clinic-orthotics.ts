@@ -57,6 +57,16 @@ export interface OrthoticsSensationEntry extends OrthoticsBodyRegionEntry {
   sensation?: OrthoticsSensation;
 }
 
+/** The four muscle groups graded under القوة العضلية. */
+export type OrthoticsMuscleGroup = "THIGH" | "LEG_FOOT" | "FOREARM" | "UPPER_ARM";
+
+/** One grade per muscle group and side. A side is picked first, then graded. */
+export interface OrthoticsMuscleStrengthEntry {
+  group: OrthoticsMuscleGroup;
+  side: OrthoticsSide;
+  strength?: OrthoticsMuscleStrength;
+}
+
 export interface OrthoticsMuscleToneEntry extends OrthoticsBodyRegionEntry {
   tone?: OrthoticsMuscleTone;
   /** Free text — the Ashworth scale reading. Only with a SPASTIC tone. */
@@ -92,6 +102,9 @@ export interface OrthoticsDoctorAssessment {
   sensationDetails?: OrthoticsSensationEntry[];
   /** Older receptions only; shown read-only. */
   sensation?: OrthoticsSensation;
+  /** One entry per muscle group and side. Replaces the four fields below. */
+  muscleStrengthDetails?: OrthoticsMuscleStrengthEntry[];
+  /** Older receptions only (no side); shown read-only. */
   thighMuscleStrength?: OrthoticsMuscleStrength;
   legFootMuscleStrength?: OrthoticsMuscleStrength;
   forearmMuscleStrength?: OrthoticsMuscleStrength;
@@ -172,7 +185,9 @@ export interface OrthoticsReception
   patientId: string;
   /** Set by the API from what has been saved: reception → examination → examined
    *  (physio + prosthetist) → measured → ready (final evaluation) → delivered. */
-  status?: "INTAKE" | "ASSESSMENT" | "COMMITTEE_REVIEW" | "FITTING" | "FINAL_REVIEW" | "DELIVERED" | null;
+  status?: "INTAKE" | "ASSESSMENT" | "COMMITTEE_REVIEW" | "FITTING" | "FINAL_REVIEW" | "DELIVERED"
+    // The first codes, sent until the API renames them.
+    | "IN_EXAMINATION" | "EXAMINED" | "MEASURED" | null;
   /** Resolved by the API from the patients service on GET / POST. */
   patient?: { id?: string; firstName?: string; lastName?: string; patientNumber?: string } | null;
   guardianName?: string | null;
@@ -302,6 +317,17 @@ export interface OrthoticsFinalEvaluation {
   medicalDirectorNotes?: string | null;
   managerNotes?: string | null;
   patientFileComplete?: boolean | null;
+  /** Stamped by the API for each opinion when it is saved; names are read from
+   *  the employee record, so they follow a name change. */
+  physioOpinionByName?: string | null;
+  physioOpinionAt?: string | null;
+  departmentHeadOpinionByName?: string | null;
+  departmentHeadOpinionAt?: string | null;
+  prosthetistOpinionByName?: string | null;
+  prosthetistOpinionAt?: string | null;
+  expertOpinionByName?: string | null;
+  expertOpinionAt?: string | null;
+  updatedByName?: string | null;
   updatedAt?: string | null;
 }
 
@@ -311,6 +337,7 @@ export interface OrthoticsFinalDelivery {
   exitDate?: string | null;
   deliveredCount?: number | null;
   technicianId?: string | null;
+  technicianName?: string | null;
   createdByName?: string | null;
   updatedAt?: string | null;
 }

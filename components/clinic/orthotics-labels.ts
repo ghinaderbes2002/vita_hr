@@ -260,6 +260,15 @@ export const ORTHOTICS_STATUSES = [
 ] as const;
 export type OrthoticsStatus = (typeof ORTHOTICS_STATUSES)[number]["value"];
 
+// The API still sends its first codes until they are renamed; read both.
+const LEGACY_STATUS: Record<string, OrthoticsStatus> = {
+  IN_EXAMINATION: "ASSESSMENT",
+  EXAMINED: "COMMITTEE_REVIEW",
+  MEASURED: "FITTING",
+};
+export const orthoticsStatusOf = (status?: string | null): OrthoticsStatus | null =>
+  !status ? null : (LEGACY_STATUS[status] ?? status) as OrthoticsStatus;
+
 export function sectionsFilled(r: OrthoticsReception) {
   const d = doctorAssessmentOf(r);
   const p = physioAssessmentOf(r);

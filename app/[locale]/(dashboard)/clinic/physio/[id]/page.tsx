@@ -21,7 +21,14 @@ import {
   ArrowLeftRight,
   UserPlus,
   X,
+  LogOut,
+  ChevronDown,
+  Ban,
+  RefreshCw,
 } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { AssignTherapistDialog } from "@/components/clinic/assign-therapist-dialog";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
@@ -1636,16 +1643,51 @@ export default function PhysioCasePage() {
               {pdfExporting ? t("exporting") : t("exportPdf")}
             </Button>
           )}
-          {canEdit && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => { setCancelReason(""); setCancelDialogOpen(true); }}
-              className="text-destructive"
-            >
-              {t("cancelCase")}
-            </Button>
-          )}
+          {/* تغيير الحالة: manual discharge ("تم التخريج", from any open stage, even
+              after completion) and cancellation, each under its own permission. */}
+          {(() => {
+            const canDischarge = !isDoctorExam && !["DISCHARGED", "CANCELLED"].includes(c.status)
+              && (isAdmin() || hasAnyPermission([PERMISSIONS.CLINIC_PHYSIO.DISCHARGE]));
+            if (!canDischarge && !canEdit) return null;
+            return (
+              <DropdownMenu dir="rtl" modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="gap-2" disabled={updateStatus.isPending}>
+                    {updateStatus.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                    تغيير الحالة
+                    <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-44">
+                  {canDischarge && (
+                    <DropdownMenuItem
+                      className="gap-2 text-emerald-700 focus:text-emerald-800 dark:text-emerald-400"
+                      onSelect={() => {
+                        if (window.confirm("تخريج المريض؟ ستصبح حالة الملف «تم التخريج» ولن يمكن تعديله بعدها.")) {
+                          updateStatus.mutate(
+                            { id, status: "DISCHARGED" },
+                            { onSuccess: () => toast.success("تم تخريج المريض") },
+                          );
+                        }
+                      }}
+                    >
+                      <LogOut className="h-4 w-4" />
+                      تم التخريج
+                    </DropdownMenuItem>
+                  )}
+                  {canEdit && (
+                    <DropdownMenuItem
+                      className="gap-2 text-destructive focus:text-destructive"
+                      onSelect={() => { setCancelReason(""); setCancelDialogOpen(true); }}
+                    >
+                      <Ban className="h-4 w-4" />
+                      {t("cancelCase")}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            );
+          })()}
         </div>
       </div>
 

@@ -24,7 +24,7 @@ import {
   OrthoticsDoctorSection, OrthoticsPhysioSection, OrthoticsClinicalHistoryTab,
   OrthoticsMeasurementCard, OrthoticsDeviceCard,
 } from "@/components/clinic/orthotics-assessment-sections";
-import { sectionsFilled } from "@/components/clinic/orthotics-labels";
+import { orthoticsStatusOf, sectionsFilled } from "@/components/clinic/orthotics-labels";
 import {
   useAssignOrthoticsPractitioners, useOrthoticsReception,
 } from "@/lib/hooks/use-clinic-orthotics";
@@ -159,7 +159,7 @@ export default function OrthoticsReceptionPage() {
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-xl font-bold">{patientName}</h1>
             {patientNumber && <Badge variant="outline" className="font-mono text-xs">{patientNumber}</Badge>}
-            {reception.status && <CaseStatusBadge status={reception.status} />}
+            {orthoticsStatusOf(reception.status) && <CaseStatusBadge status={orthoticsStatusOf(reception.status)!} />}
             <span className="text-xs text-muted-foreground">
               {fmt(reception.createdAt)}
               {reception.createdByName && <> · استقبله: {reception.createdByName}</>}

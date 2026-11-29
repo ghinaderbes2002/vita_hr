@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { CaseRowLink } from "@/components/clinic/case-row-link";
 import { useLocale, useTranslations } from "next-intl";
-import { Accessibility, Check, Eye, Search, Users, UserX } from "lucide-react";
+import { Accessibility, Eye, Search, Users, UserX } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -17,7 +17,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Pagination } from "@/components/shared/pagination";
 import { ClinicCountChips } from "@/components/clinic/clinic-count-chips";
-import { ORTHOTICS_STATUSES, sectionsFilled } from "@/components/clinic/orthotics-labels";
+import { ORTHOTICS_STATUSES, orthoticsStatusOf } from "@/components/clinic/orthotics-labels";
 import { CaseStatusBadge } from "@/components/clinic/case-status-badge";
 import { useOrthoticsMyPatients, useOrthoticsReceptions } from "@/lib/hooks/use-clinic-orthotics";
 import { useEmployeesBasicList, useMyEmployee } from "@/lib/hooks/use-employees";
@@ -41,12 +41,6 @@ const FULL_CASELOAD_JOB_CODES = [
   "VTX-JTL-000014", // مشرف المبيعات
   "VTX-JTL-000024", // مندوب المبيعات
 ];
-
-const SECTION_BADGES = [
-  { key: "doctor", label: "sectionDoctor" },
-  { key: "physio", label: "sectionPhysio" },
-  { key: "prosthetist", label: "sectionProsthetist" },
-] as const;
 
 export default function OrthoticsListPage() {
   const locale = useLocale();
@@ -90,7 +84,7 @@ export default function OrthoticsListPage() {
     if (suitabilityFilter === "suitable" && r.isSuitable !== true) return false;
     if (suitabilityFilter === "unsuitable" && r.isSuitable !== false) return false;
     if (suitabilityFilter === "undecided" && r.isSuitable != null) return false;
-    if (statusFilter !== "all" && r.status !== statusFilter) return false;
+    if (statusFilter !== "all" && orthoticsStatusOf(r.status) !== statusFilter) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     const name = `${r.patient?.firstName ?? ""} ${r.patient?.lastName ?? ""}`.toLowerCase();
@@ -184,17 +178,16 @@ export default function OrthoticsListPage() {
               <TableRow>
                 <TableHead>{t("colPatientNumber")}</TableHead>
                 <TableHead>{t("colPatient")}</TableHead>
-                <TableHead>الحالة</TableHead>
                 <TableHead>{t("colGuardian")}</TableHead>
                 <TableHead>{t("colPractitioners")}</TableHead>
-                <TableHead>{t("colAssessments")}</TableHead>
+                <TableHead>الحالة</TableHead>
                 <TableHead>{t("colReceptionDate")}</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
               {pageRows.map((r) => {
-                const filled = sectionsFilled(r);
+                const status = orthoticsStatusOf(r.status);
                 return (
                   <TableRow
                     key={r.id}
@@ -205,9 +198,6 @@ export default function OrthoticsListPage() {
                       {r.patient?.patientNumber ?? "—"}
                     </TableCell>
                     <TableCell>{`${r.patient?.firstName ?? ""} ${r.patient?.lastName ?? ""}`.trim() || "—"}</TableCell>
-                    <TableCell>
-                      {r.status ? <CaseStatusBadge status={r.status} /> : <span className="text-muted-foreground">—</span>}
-                    </TableCell>
                     <TableCell className="text-sm">
                       {r.guardianName
                         ? <>{r.guardianName}{r.guardianRelation && <span className="text-muted-foreground"> ({r.guardianRelation})</span>}</>
@@ -228,18 +218,7 @@ export default function OrthoticsListPage() {
                       )}
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {SECTION_BADGES.map(({ key, label }) => (
-                          <Badge
-                            key={key}
-                            variant="outline"
-                            className={`gap-1 text-[10px] ${filled[key] ? "border-green-300 bg-green-50 text-green-700" : "text-muted-foreground"}`}
-                          >
-                            {filled[key] && <Check className="h-3 w-3" />}
-                            {t(label)}
-                          </Badge>
-                        ))}
-                      </div>
+                      {status ? <CaseStatusBadge status={status} /> : <span className="text-muted-foreground">—</span>}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{fmt(r.createdAt)}</TableCell>
                     <TableCell>

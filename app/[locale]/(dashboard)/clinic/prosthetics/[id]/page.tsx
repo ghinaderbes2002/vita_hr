@@ -3698,9 +3698,11 @@ function MeasurementHistoryList({
 // Opinion field that stays collapsed to just its label until clicked — keeps the
 // committee section short when most opinions are left empty.
 function CollapsibleOpinionField({
-  label, value, onChange, onSave, saving = false, dirty = false, savedByName, savedAt,
+  label, value, onChange, onSave, saving = false, dirty = false, savedByName, savedAt, savedValue,
 }: {
   label: string;
+  /** What's stored. Once an opinion is saved it is final: shown read-only, no save. */
+  savedValue?: string | null;
   value: string;
   onChange: (v: string) => void;
   /** Saves this one opinion on its own; omitted while the evaluation is locked. */
@@ -3712,6 +3714,15 @@ function CollapsibleOpinionField({
 }) {
   const t = useTranslations("clinic.prosthetics.case");
   const [open, setOpen] = useState(false);
+  const isSaved = !!savedValue?.trim();
+  // Who wrote it — always visible, not only when expanded. An opinion saved
+  // before authors were recorded reads "غير مسجَّل".
+  const stamp = isSaved ? (
+    <span className="ms-auto shrink-0 text-[11px] text-muted-foreground">
+      {t("finalEval.opinionSavedBy")}: {savedByName || "غير مسجَّل"}
+      {savedAt ? ` — ${new Date(savedAt).toLocaleDateString("en-GB")}` : ""}
+    </span>
+  ) : null;
   return (
     <div className="space-y-2">
       {/* A div, not a button: this field also lives inside the read-only
@@ -3728,23 +3739,22 @@ function CollapsibleOpinionField({
         {open ? <ChevronUp className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
         <span className="text-xs font-medium shrink-0">{label}</span>
         {!open && value && <span className="truncate text-xs text-muted-foreground">— {value}</span>}
+        {stamp}
       </div>
       {open && (
         <>
-          <Textarea autoFocus rows={2} className="resize-none text-xs" value={value} onChange={(e) => onChange(e.target.value)} />
+          {isSaved ? (
+            <div className="whitespace-pre-wrap rounded-md border bg-muted/40 px-3 py-2 text-xs">{savedValue}</div>
+          ) : (
+            <Textarea autoFocus rows={2} className="resize-none text-xs" value={value} onChange={(e) => onChange(e.target.value)} />
+          )}
           <div className="flex flex-wrap items-center gap-2">
-            {onSave && (
+            {onSave && !isSaved && (
               <Button type="button" size="sm" variant="outline" className="h-7 gap-1.5 text-xs"
                 onClick={onSave} disabled={saving || !dirty}>
                 {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
                 {t("finalEval.saveOpinion")}
               </Button>
-            )}
-            {savedByName && (
-              <span className="text-[11px] text-muted-foreground">
-                {t("finalEval.opinionSavedBy")}: {savedByName}
-                {savedAt ? ` — ${new Date(savedAt).toLocaleDateString("en-GB")}` : ""}
-              </span>
             )}
           </div>
         </>
@@ -8445,6 +8455,7 @@ export default function ProstheticsCasePage() {
                   dirty={((finalEvalForm as any)[fld] ?? "") !== (finalEvalData?.[fld] ?? "")}
                   savedByName={finalEvalData?.[`${fld}ByName`] ?? null}
                   savedAt={finalEvalData?.[`${fld}At`] ?? null}
+                  savedValue={finalEvalData?.[fld] ?? null}
                 />
               ))}
             </div>

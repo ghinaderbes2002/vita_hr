@@ -230,6 +230,10 @@ export function useSaveOrthoticsFinalEvaluation(id: string) {
     mutationFn: (dto: OrthoticsFinalEvaluation) => clinicOrthoticsApi.saveFinalEvaluation(id, dto),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: finalEvalKey(id) });
+      // "معتمد للتسليم" moves the reception to "جاهز للتسليم".
+      qc.invalidateQueries({ queryKey: ["orthotics-reception", id] });
+      qc.invalidateQueries({ queryKey: ["orthotics-receptions"] });
+      qc.invalidateQueries({ queryKey: ["orthotics-my-patients"] });
       toast.success("حُفظ التقييم النهائي");
     },
     onError: (e) => toast.error(errMsg(e, "تعذّر حفظ التقييم النهائي")),
@@ -252,6 +256,10 @@ export function useSaveOrthoticsFinalDelivery(id: string) {
     mutationFn: (dto: OrthoticsFinalDelivery) => clinicOrthoticsApi.saveFinalDelivery(id, dto),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: finalDeliveryKey(id) });
+      // An exit date moves the reception to "تم التسليم".
+      qc.invalidateQueries({ queryKey: ["orthotics-reception", id] });
+      qc.invalidateQueries({ queryKey: ["orthotics-receptions"] });
+      qc.invalidateQueries({ queryKey: ["orthotics-my-patients"] });
       toast.success("حُفظ التسليم النهائي");
     },
     onError: (e) => toast.error(errMsg(e, "تعذّر حفظ التسليم النهائي")),

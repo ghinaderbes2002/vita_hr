@@ -24,6 +24,7 @@ import type {
   OrthoticsSide, OrthoticsRecommendedDevice, OrthoticsMeasurementSheet,
   OrthoticsBodyRegion, OrthoticsBodyRegionEntry, OrthoticsMuscleTone, OrthoticsMuscleToneEntry,
   OrthoticsSensation, OrthoticsSensationEntry,
+  OrthoticsMuscleGroup, OrthoticsMuscleStrength, OrthoticsMuscleStrengthEntry,
 } from "@/lib/api/clinic-orthotics";
 import {
   ACTIVITY_LEVELS, ANKLE_ROM, ASSISTIVE_DEVICES, CEREBRAL_PALSY_TYPES, DEFORMITY_FLEXIBILITY,
@@ -410,10 +411,68 @@ function useSectionDraft<T extends object>(saved: T) {
 
 // ── طبيب العظمية ─────────────────────────────────────────────────────────────
 
+const MUSCLE_GROUPS: {
+  group: OrthoticsMuscleGroup;
+  label: string;
+  legacy: "thighMuscleStrength" | "legFootMuscleStrength" | "forearmMuscleStrength" | "upperArmMuscleStrength";
+}[] = [
+  { group: "THIGH", label: "doctor.thigh", legacy: "thighMuscleStrength" },
+  { group: "LEG_FOOT", label: "doctor.legFoot", legacy: "legFootMuscleStrength" },
+  { group: "FOREARM", label: "doctor.forearm", legacy: "forearmMuscleStrength" },
+  { group: "UPPER_ARM", label: "doctor.upperArm", legacy: "upperArmMuscleStrength" },
+];
+
+/**
+ * First the sides (يمين، يسار or both), then a grade for each side picked.
+ * Unticking a side drops its grade.
+ */
+function MuscleStrengthSides({
+  group, value, onChange, readOnly,
+}: {
+  group: OrthoticsMuscleGroup;
+  value?: OrthoticsMuscleStrengthEntry[];
+  onChange: (v: OrthoticsMuscleStrengthEntry[]) => void;
+  readOnly: boolean;
+}) {
+  const t = useTranslations("clinic.orthotics");
+  const all = value ?? [];
+  const entryOf = (side: OrthoticsSide) => all.find((e) => e.group === group && e.side === side);
+  const others = (side: OrthoticsSide) => all.filter((e) => !(e.group === group && e.side === side));
+  const toggleSide = (side: OrthoticsSide) =>
+    onChange(entryOf(side) ? others(side) : [...all, { group, side }]);
+  const setGrade = (side: OrthoticsSide, strength: OrthoticsMuscleStrength) =>
+    onChange([...others(side), { group, side, strength }]);
+  const sides: OrthoticsSide[] = ["RIGHT", "LEFT"];
+  const picked = sides.filter((side) => entryOf(side));
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5">
+        {sides.map((side) => (
+          <button
+            key={side}
+            type="button"
+            disabled={readOnly}
+            onClick={() => toggleSide(side)}
+            className={chipClass(!!entryOf(side), readOnly)}
+          >
+            {t(`options.SIDES.${side}`)}
+          </button>
+        ))}
+      </div>
+      {picked.map((side) => (
+        <div key={side} className="flex flex-wrap items-center gap-2">
+          <span className="w-10 shrink-0 text-xs font-medium">{t(`options.SIDES.${side}`)}</span>
+          <SingleChips options={MUSCLE_STRENGTHS} value={entryOf(side)?.strength} onChange={(x) => setGrade(side, x)} readOnly={readOnly} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const DOCTOR_KEYS: (keyof OrthoticsDoctorAssessment)[] = [
   "diagnosisTypes", "cerebralPalsyType", "footDropCause", "diagnosisOther", "injuryStartDate",
   "surgicalHistory", "familyHistory", "chiefComplaint", "muscleToneDetails", "muscleTone", "spasticityLevel",
-  "sensationDetails", "sensation", "thighMuscleStrength", "legFootMuscleStrength", "forearmMuscleStrength",
+  "sensationDetails", "sensation", "muscleStrengthDetails", "thighMuscleStrength", "legFootMuscleStrength", "forearmMuscleStrength",
   "upperArmMuscleStrength", "skinConditions",
   "pressurePointsLocation", "doctorOpinion", "amputationCause", "amputationCauseOtherDetail",
 ];
@@ -453,10 +512,11 @@ export function OrthoticsDoctorSection({ reception, canEdit }: { reception: Orth
     [t("doctor.familyHistory"), filled(v.familyHistory)],
     [t("doctor.muscleTone"), toneDone],
     [t("doctor.sensation"), sensationDone],
-    [t("doctor.thigh"), !!v.thighMuscleStrength],
-    [t("doctor.legFoot"), !!v.legFootMuscleStrength],
-    [t("doctor.forearm"), !!v.forearmMuscleStrength],
-    [t("doctor.upperArm"), !!v.upperArmMuscleStrength],
+    // Done once at least one side is picked and every picked side has its grade.
+    ...MUSCLE_GROUPS.map(({ group, label }) => {
+      const rows = (v.muscleStrengthDetails ?? []).filter((e) => e.group === group);
+      return [t(label), rows.length > 0 && rows.every((e) => !!e.strength)] as [string, boolean];
+    }),
     [t("doctor.skin"), skin.length > 0],
     ...(skin.includes("PRESSURE_POINTS") ? [[t("doctor.pressureLocation"), filled(v.pressurePointsLocation)] as [string, boolean]] : []),
     [t("doctor.opinion"), filled(v.doctorOpinion)],
@@ -582,18 +642,21 @@ export function OrthoticsDoctorSection({ reception, canEdit }: { reception: Orth
       </Field>
       <p className="text-xs font-semibold">{t("doctor.muscleStrength")}</p>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t("doctor.thigh")}>
-          <SingleChips options={MUSCLE_STRENGTHS} value={v.thighMuscleStrength} onChange={(x) => s.set({ thighMuscleStrength: x })} readOnly={ro} />
-        </Field>
-        <Field label={t("doctor.legFoot")}>
-          <SingleChips options={MUSCLE_STRENGTHS} value={v.legFootMuscleStrength} onChange={(x) => s.set({ legFootMuscleStrength: x })} readOnly={ro} />
-        </Field>
-        <Field label={t("doctor.forearm")}>
-          <SingleChips options={MUSCLE_STRENGTHS} value={v.forearmMuscleStrength} onChange={(x) => s.set({ forearmMuscleStrength: x })} readOnly={ro} />
-        </Field>
-        <Field label={t("doctor.upperArm")}>
-          <SingleChips options={MUSCLE_STRENGTHS} value={v.upperArmMuscleStrength} onChange={(x) => s.set({ upperArmMuscleStrength: x })} readOnly={ro} />
-        </Field>
+        {MUSCLE_GROUPS.map(({ group, label, legacy }) => (
+          <Field key={group} label={t(label)}>
+            <MuscleStrengthSides
+              group={group}
+              value={v.muscleStrengthDetails}
+              onChange={(x) => s.set({ muscleStrengthDetails: x })}
+              readOnly={ro}
+            />
+            {v[legacy] && (
+              <p className="text-xs text-muted-foreground">
+                {t("doctor.previousValue")}: {t(MUSCLE_STRENGTHS.find((o) => o.value === v[legacy])?.label ?? "")}
+              </p>
+            )}
+          </Field>
+        ))}
       </div>
       <SubHeading>{t("doctor.skin")}</SubHeading>
       <Field label={t("doctor.skin")}>

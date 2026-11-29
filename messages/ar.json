@@ -5314,7 +5314,7 @@
         "patientNumber": "رقم المريض",
         "patient": "المريض",
         "visitType": "نوع الزيارة",
-        "sessions": "الجلسات",
+        "sessions": "التقييمات",
         "receptionDate": "تاريخ الاستقبال",
         "installStatus": "حالة التركيب",
         "practitioner": "المعالج"

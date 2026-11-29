@@ -180,7 +180,19 @@ export interface ArchiveFolder {
   createdAt: string;
 }
 
+/** What the server accepts as an attachment; html/htm are always downloaded. */
+export interface MailAllowedTypes {
+  extensions: string[];
+  maxSizeMb: number;
+  alwaysDownloaded: string[];
+}
+
 export const mailApi = {
+  getAllowedAttachmentTypes: async (): Promise<MailAllowedTypes> => {
+    const { data } = await apiClient.get("/mail/attachments/allowed-types");
+    return (data?.data ?? data) as MailAllowedTypes;
+  },
+
   /**
    * The attachment's bytes. The route needs the bearer token, which a plain
    * <a href> or window.open cannot carry — so the caller fetches the blob

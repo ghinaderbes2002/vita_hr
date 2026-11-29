@@ -36,6 +36,7 @@ import {
 } from "@/lib/api/mail";
 import { useDepartments } from "@/lib/hooks/use-departments";
 import { useEmployeesByDepartment } from "@/lib/hooks/use-employees";
+import { useMailAllowedTypes } from "@/lib/hooks/use-mail";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -49,9 +50,18 @@ const RichMailEditor = dynamic(() => import("./editor/rich-mail-editor").then((m
   loading: () => <div className="h-60 animate-pulse rounded-md border bg-muted/20" />,
 });
 
-/** Same list as the file picker's accept — dropped files are held to it too. */
-const ALLOWED_EXT = ["jpg", "jpeg", "png", "gif", "webp", "pdf", "doc", "docx", "odt", "xls", "xlsx", "csv", "ods", "txt"];
-const MAX_FILE_BYTES = 25 * 1024 * 1024;
+/** Used until the server's list (GET /mail/attachments/allowed-types) arrives. */
+const FALLBACK_EXT = [
+  "jpg", "jpeg", "png", "gif", "webp",
+  "pdf", "doc", "docx", "odt", "rtf", "txt", "html", "htm",
+  "xls", "xlsx", "csv", "ods",
+  "ppt", "pptx", "odp",
+  "zip", "rar", "7z",
+  "mp3", "mp4", "m4a",
+];
+/** Our own ceiling: the server would take larger files, we keep attachments to 25MB. */
+const MAX_FILE_MB = 25;
+const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
 const extOf = (name: string) => (name.split(".").pop() ?? "").toLowerCase();
 
 function DeptChip({ id, name, onRemove }: { id: string; name: string; onRemove: () => void }) {
@@ -325,10 +335,16 @@ export function ComposeMailModal({
     if (id) await deleteDraft.mutateAsync(id).catch(() => {});
   };
 
+  // The server's list once loaded, so a type it adds needs no release here.
+  const { data: allowedTypes } = useMailAllowedTypes();
+  const allowedExt = allowedTypes?.extensions?.length
+    ? allowedTypes.extensions.map((e) => e.toLowerCase())
+    : FALLBACK_EXT;
+
   // From the picker or dropped on the window: unsupported types and files
   // over 25MB are refused by name, the rest join the list (no duplicates).
   const addFiles = (files: File[]) => {
-    const badType = files.filter((f) => !ALLOWED_EXT.includes(extOf(f.name)));
+    const badType = files.filter((f) => !allowedExt.includes(extOf(f.name)));
     const oversized = files.filter((f) => f.size > MAX_FILE_BYTES);
     if (badType.length > 0) toast.error(`نوع ملف غير مدعوم: ${badType.map((f) => f.name).join(", ")}`);
     if (oversized.length > 0) toast.error(`الملفات التالية تتجاوز 25MB: ${oversized.map((f) => f.name).join(", ")}`);
@@ -531,8 +547,8 @@ export function ComposeMailModal({
         {dragging && (
           <div className="pointer-events-none absolute inset-2 z-50 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary bg-background/90 text-primary">
             <Upload className="h-8 w-8" />
-            <p className="text-sm font-medium">أفلتي الملفات هنا لإرفاقها</p>
-            <p className="text-xs text-muted-foreground">حتى 25MB للملف — صور، PDF، Word، Excel، نص</p>
+            <p className="text-sm font-medium">إفلات الملفات هنا لإرفاقها</p>
+            <p className="text-xs text-muted-foreground">حتى 25MB للملف — صور، مستندات، جداول، عروض، ملفات مضغوطة، صوت وفيديو</p>
           </div>
         )}
         <DialogHeader className="shrink-0">
@@ -780,7 +796,7 @@ export function ComposeMailModal({
               ref={fileInputRef}
               type="file"
               multiple
-              accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.odt,.xls,.xlsx,.csv,.ods,.txt"
+              accept={allowedExt.map((e) => `.${e}`).join(",")}
               onChange={handleFileChange}
               className="hidden"
             />

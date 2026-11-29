@@ -38,17 +38,30 @@ export function decodeFileName(name: string): string {
   return name;
 }
 
+/**
+ * The only types opened in a tab — the same short list the server serves inline.
+ * A blob: URL runs on our own origin, so opening an html/svg attachment that way
+ * would run it with the user's session; everything else is downloaded. The type
+ * is set from this list, never taken from the response.
+ */
+const VIEWABLE: Record<string, string> = {
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png",
+  gif: "image/gif", webp: "image/webp", pdf: "application/pdf",
+};
+const viewableType = (fileName: string) =>
+  VIEWABLE[(fileName.split(".").pop() ?? "").toLowerCase()] ?? null;
+
 /** Long enough for the tab or the save dialog to have read the blob. */
 const BLOB_TTL_MS = 60_000;
 
-async function openAttachment(attachmentId: string, onError: () => void) {
+async function openAttachment(attachmentId: string, type: string, onError: () => void) {
   // The tab has to be opened inside the click itself — opening it after the
   // await below counts as a popup and browsers block it. It sits blank until
   // the bytes land.
   const tab = window.open("", "_blank");
   try {
     const blob = await mailApi.getAttachmentFile(attachmentId);
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(new Blob([blob], { type }));
     if (tab) tab.location.href = url;
     else window.open(url, "_blank");
     setTimeout(() => URL.revokeObjectURL(url), BLOB_TTL_MS);
@@ -61,7 +74,8 @@ async function openAttachment(attachmentId: string, onError: () => void) {
 async function downloadAttachment(attachmentId: string, fileName: string, onError: () => void) {
   try {
     const blob = await mailApi.getAttachmentFile(attachmentId);
-    const url = URL.createObjectURL(blob);
+    // A neutral type, so the browser saves it rather than rendering it.
+    const url = URL.createObjectURL(new Blob([blob], { type: "application/octet-stream" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = fileName;
@@ -94,11 +108,11 @@ export function AttachmentList({ attachments }: ListProps) {
             <span className="text-xs text-muted-foreground shrink-0">{formatSize(a.fileSize)}</span>
           </div>
           <div className="flex items-center gap-1 shrink-0">
-            {!/\.(xlsx?|csv|docx?)$/i.test(a.fileName) && (
+            {viewableType(decodeFileName(a.fileName)) && (
               <button
                 type="button"
                 className="inline-flex items-center gap-1 text-xs h-7 px-2 rounded-md hover:bg-accent transition-colors"
-                onClick={() => openAttachment(a.id, () => toast.error(t("attachmentError")))}
+                onClick={() => openAttachment(a.id, viewableType(decodeFileName(a.fileName))!, () => toast.error(t("attachmentError")))}
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 {t("open")}

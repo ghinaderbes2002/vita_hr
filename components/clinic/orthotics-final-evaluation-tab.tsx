@@ -27,8 +27,8 @@ type Form = {
   departmentHeadOpinion: string;
   prosthetistOpinion: string;
   expertOpinion: string;
-  readyForDelivery: boolean;
-  needsFollowUp: boolean;
+  /** null until the director picks one: undecided is not "no". */
+  decision: "ready" | "followUp" | null;
   followUpPlan: string;
   medicalDirectorNotes: string;
   managerNotes: string;
@@ -41,8 +41,7 @@ const toForm = (d?: OrthoticsFinalEvaluation | null): Form => ({
   departmentHeadOpinion: d?.departmentHeadOpinion ?? "",
   prosthetistOpinion: d?.prosthetistOpinion ?? "",
   expertOpinion: d?.expertOpinion ?? "",
-  readyForDelivery: !!d?.readyForDelivery,
-  needsFollowUp: !!d?.needsFollowUp,
+  decision: d?.readyForDelivery ? "ready" : d?.needsFollowUp ? "followUp" : null,
   followUpPlan: d?.followUpPlan ?? "",
   medicalDirectorNotes: d?.medicalDirectorNotes ?? "",
   managerNotes: d?.managerNotes ?? "",
@@ -103,6 +102,12 @@ export function OrthoticsFinalEvaluationTab({ receptionId, canEdit }: { receptio
                 </button>
                 {isOpen && (
                   <div className="space-y-2 pb-3">
+                    {data?.[`${key}ByName`] && (
+                      <p className="text-xs text-muted-foreground">
+                        كتبه: {data[`${key}ByName`]}
+                        {data[`${key}At`] && ` · ${new Date(data[`${key}At`]!).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}`}
+                      </p>
+                    )}
                     <Textarea rows={3} value={form[key]} onChange={(e) => set(key, e.target.value)} disabled={!canEdit} />
                     {canEdit && (
                       <Button size="sm" variant="outline" className="gap-1.5"
@@ -127,11 +132,13 @@ export function OrthoticsFinalEvaluationTab({ receptionId, canEdit }: { receptio
           <p className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
             بعد مراجعة التقييمات أعلاه، أقر بأن المقوّم جاهز للتسليم ولا يوجد مانع طبي أو فني من خروج المريض.
           </p>
-          <Box label="معتمد للتسليم" checked={form.readyForDelivery} disabled={!canEdit}
-            onChange={() => setForm((f) => ({ ...f, readyForDelivery: true, needsFollowUp: false, followUpPlan: "" }))} />
-          <Box label="يحتاج متابعة / تعديل قبل التسليم" checked={form.needsFollowUp} disabled={!canEdit}
-            onChange={() => setForm((f) => ({ ...f, needsFollowUp: true, readyForDelivery: false }))} />
-          {form.needsFollowUp && (
+          {/* Ticking the chosen box again clears it: back to "not decided". */}
+          <Box label="معتمد للتسليم" checked={form.decision === "ready"} disabled={!canEdit}
+            onChange={() => setForm((f) => ({ ...f, decision: f.decision === "ready" ? null : "ready", followUpPlan: "" }))} />
+          <Box label="يحتاج متابعة / تعديل قبل التسليم" checked={form.decision === "followUp"} disabled={!canEdit}
+            onChange={() => setForm((f) => ({ ...f, decision: f.decision === "followUp" ? null : "followUp" }))} />
+          {form.decision === null && <p className="text-xs text-muted-foreground">لم يُتَّخذ القرار بعد.</p>}
+          {form.decision === "followUp" && (
             <div className="space-y-1.5">
               <Label className="text-xs">خطة المتابعة</Label>
               <Textarea rows={2} value={form.followUpPlan} onChange={(e) => set("followUpPlan", e.target.value)} disabled={!canEdit} />
@@ -144,9 +151,9 @@ export function OrthoticsFinalEvaluationTab({ receptionId, canEdit }: { receptio
           {canEdit && (
             <Button size="sm" variant="outline" className="gap-1.5" disabled={save.isPending}
               onClick={() => savePart("director", {
-                readyForDelivery: form.readyForDelivery,
-                needsFollowUp: form.needsFollowUp,
-                followUpPlan: form.needsFollowUp ? blankToNull(form.followUpPlan) : null,
+                readyForDelivery: form.decision === null ? null : form.decision === "ready",
+                needsFollowUp: form.decision === null ? null : form.decision === "followUp",
+                followUpPlan: form.decision === "followUp" ? blankToNull(form.followUpPlan) : null,
                 medicalDirectorNotes: blankToNull(form.medicalDirectorNotes),
               })}>
               {savingPart === "director" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}

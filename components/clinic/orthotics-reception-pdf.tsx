@@ -104,6 +104,13 @@ export const OrthoticsReceptionDoc = ({ data, fontFamily }: { data: OrthoticsPdf
   const previousTone = d.muscleTone
     ? `${t("doctor.previousValue")}: ${one(MUSCLE_TONES, d.muscleTone)}${d.spasticityLevel ? ` — ${t("doctor.spasticity")}: ${d.spasticityLevel}` : ""}`
     : "";
+  // Per side when recorded that way; older receptions carry one grade per group.
+  const strengthOf = (group: string, legacy?: string | null) => {
+    const sides = (d.muscleStrengthDetails ?? []).filter((e) => e.group === group)
+      .sort((a, b) => (a.side === "RIGHT" ? -1 : 1) - (b.side === "RIGHT" ? -1 : 1))
+      .map((e) => `${t(`options.SIDES.${e.side}`)}: ${one(MUSCLE_STRENGTHS, e.strength) || "—"}`);
+    return sides.length ? sides.join("، ") : one(MUSCLE_STRENGTHS, legacy as never);
+  };
   const previousSensation = d.sensation ? `${t("doctor.previousValue")}: ${one(SENSATIONS, d.sensation)}` : "";
   const graded = (options: Options<string>, ticked?: string[] | null, grades?: Record<string, number | undefined> | null) =>
     options.filter((o) => ticked?.includes(o.value))
@@ -156,10 +163,10 @@ export const OrthoticsReceptionDoc = ({ data, fontFamily }: { data: OrthoticsPdf
           <Block title={t("doctor.clinicalExam")}>
             <Value label={t("doctor.muscleTone")} value={[...toneLines, previousTone].filter(Boolean).join("\n")} />
             <Value label={t("doctor.sensation")} value={[...sensationLines, previousSensation].filter(Boolean).join("\n")} />
-            <Value half label={t("doctor.thigh")} value={one(MUSCLE_STRENGTHS, d.thighMuscleStrength)} />
-            <Value half label={t("doctor.legFoot")} value={one(MUSCLE_STRENGTHS, d.legFootMuscleStrength)} />
-            <Value half label={t("doctor.forearm")} value={one(MUSCLE_STRENGTHS, d.forearmMuscleStrength)} />
-            <Value half label={t("doctor.upperArm")} value={one(MUSCLE_STRENGTHS, d.upperArmMuscleStrength)} />
+            <Value half label={t("doctor.thigh")} value={strengthOf("THIGH", d.thighMuscleStrength)} />
+            <Value half label={t("doctor.legFoot")} value={strengthOf("LEG_FOOT", d.legFootMuscleStrength)} />
+            <Value half label={t("doctor.forearm")} value={strengthOf("FOREARM", d.forearmMuscleStrength)} />
+            <Value half label={t("doctor.upperArm")} value={strengthOf("UPPER_ARM", d.upperArmMuscleStrength)} />
           </Block>
           <Block title={t("doctor.skin")}>
             <Value label={t("doctor.skin")} value={many(SKIN_CONDITIONS, d.skinConditions)} />

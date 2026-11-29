@@ -69,6 +69,8 @@ export default function PodiatryListPage() {
   // من له معالج ومن ليس له — يهمّ المشرف وحده: المعالج يرى حالاته المعيَّن عليها فقط.
   const [assignFilter, setAssignFilter] = useState<"all" | "assigned" | "unassigned">("all");
   const [installFilter, setInstallFilter] = useState<"all" | ReceptionInstall>("all");
+  // By session count: "0" none yet, "1"/"2" exactly, "3+" three or more.
+  const [sessionsFilter, setSessionsFilter] = useState<"all" | "0" | "1" | "2" | "3+">("all");
 
   // The reception carries practitioner ids only; names come from the staff list.
   const { data: staffData } = useEmployeesBasicList();
@@ -106,6 +108,10 @@ export default function PodiatryListPage() {
     if (assignFilter === "assigned" && !isAssigned(r)) return false;
     if (assignFilter === "unassigned" && isAssigned(r)) return false;
     if (installFilter !== "all" && installOf.get(r.id) !== installFilter) return false;
+    if (sessionsFilter !== "all") {
+      const n = r.sessions?.length ?? 0;
+      if (sessionsFilter === "3+" ? n < 3 : n !== Number(sessionsFilter)) return false;
+    }
     if (!search.trim()) return true;
     const q = search.trim().toLowerCase();
     const name = `${r.patient?.firstName ?? ""} ${r.patient?.lastName ?? ""}`.toLowerCase();
@@ -174,6 +180,19 @@ export default function PodiatryListPage() {
             <SelectItem value="fitted">{t("installFilter.fitted")}</SelectItem>
             <SelectItem value="notFitted">{t("installFilter.notFitted")}</SelectItem>
             <SelectItem value="unset">{t("installFilter.unset")}</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select
+          value={sessionsFilter}
+          onValueChange={(v) => { setSessionsFilter(v as "all" | "0" | "1" | "2" | "3+"); setPage(1); }}
+        >
+          <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل عدد التقييمات</SelectItem>
+            <SelectItem value="0">بدون تقييمات</SelectItem>
+            <SelectItem value="1">تقييم واحد</SelectItem>
+            <SelectItem value="2">تقييمان</SelectItem>
+            <SelectItem value="3+">3 تقييمات فأكثر</SelectItem>
           </SelectContent>
         </Select>
       </div>

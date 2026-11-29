@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { CaseRowLink } from "@/components/clinic/case-row-link";
 import { useLocale, useTranslations } from "next-intl";
-import { Search, Eye, Heart, Users, UserPlus } from "lucide-react";
+import { Search, Eye, Heart, Users, UserPlus, Stethoscope } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -59,6 +59,8 @@ export default function PhysioListPage() {
   const [statusFilter, setStatusFilter] = useState<PhysioStatus | "all">("all");
   // The head's queue: cases converted from a doctor exam that wait for a therapist.
   const [awaitingOnly, setAwaitingOnly] = useState(false);
+  // Cases whose doctor opinion is still empty — filtered by the API.
+  const [pendingDoctorOnly, setPendingDoctorOnly] = useState(false);
 
   const { hasPermission, hasRole, isAdmin } = usePermissions();
   const { data: myEmployee, isLoading: meLoading } = useMyEmployee();
@@ -105,14 +107,18 @@ export default function PhysioListPage() {
       limit: clientPaged ? 100 : LIMIT,
       status: statusFilter !== "all" ? statusFilter : undefined,
       ...(awaitingOnly ? { awaitingAssignment: true } : {}),
+      ...(pendingDoctorOnly ? { pendingDoctorReview: true } : {}),
     },
     !meLoading,
   );
   const canAssign = isAdmin() || hasPermission(PERMISSIONS.CLINIC_PHYSIO.CASE_ASSIGN);
+  const canFilterPendingDoctor = isAdmin() || hasPermission(PERMISSIONS.CLINIC_PHYSIO.FILTER_PENDING_DOCTOR_REVIEW);
   const isLoading = meLoading || casesLoading;
 
   const filtered = (data?.items ?? []).filter((c: PhysioCase) => {
     if (shouldFilter && !isMyCase(c)) return false;
+    // Guard in case the API ignores the param: a row it marks as reviewed drops out.
+    if (pendingDoctorOnly && c.pendingDoctorReview === false) return false;
     if (!search) return true;
     const q = search.toLowerCase();
     const name = c.patient ? `${c.patient.firstName} ${c.patient.lastName}`.toLowerCase() : "";
@@ -197,6 +203,18 @@ export default function PhysioListPage() {
           >
             <UserPlus className="h-4 w-4" />
             بانتظار التعيين
+          </Button>
+        )}
+        {canFilterPendingDoctor && (
+          <Button
+            variant={pendingDoctorOnly ? "default" : "outline"}
+            className="gap-1.5"
+            title="الحالات التي لم يُكتب فيها رأي الطبيب بعد"
+            onClick={() => { setPendingDoctorOnly((v) => !v); setPage(1); }}
+            aria-pressed={pendingDoctorOnly}
+          >
+            <Stethoscope className="h-4 w-4" />
+            بانتظار رأي الطبيب
           </Button>
         )}
         {/* Department-wide totals — not for a therapist who sees only their own cases. */}

@@ -293,6 +293,10 @@ export const PERMISSIONS = {
     CASE_ASSIGN:       "clinic.physio.case.assign",
     /** Write the doctor's opinion on the treatment plan. */
     DOCTOR_REVIEW:     "clinic.physio.doctor_review",
+    /** Close a case manually as DISCHARGED (تم التخريج). */
+    DISCHARGE:         "clinic.physio.discharge",
+    /** The list's "بانتظار رأي الطبيب" filter: cases whose doctor opinion is still empty. */
+    FILTER_PENDING_DOCTOR_REVIEW: "clinic.physio.filter_pending_doctor_review",
     EMERGENCY_ALERT:   "physio:emergency-alert",
   },
   CLINIC_PODIATRY: {

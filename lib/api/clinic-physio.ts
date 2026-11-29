@@ -82,6 +82,8 @@ export interface PhysioCase {
   status: PhysioStatus;
   /** Converted from a doctor exam and not yet handed to a therapist by the department head. */
   awaitingAssignment?: boolean;
+  /** Set by the API: the doctor's opinion on the treatment plan is still empty. */
+  pendingDoctorReview?: boolean;
   supervisingDoctorId?: string | null;
   physiotherapistId?: string | null;
   /** Everyone assigned to the case; the first is physiotherapistId (the lead). */
@@ -448,6 +450,8 @@ export interface PhysioCaseListParams {
   caseType?: PhysioCaseType;
   /** Cases converted from a doctor exam that still wait for the head to assign a therapist. */
   awaitingAssignment?: boolean;
+  /** Only cases whose doctor opinion (treatmentPlan.doctorGaze) is still empty. */
+  pendingDoctorReview?: boolean;
 }
 
 /** Where a doctor exam can be converted; each value is also the department's route. */
