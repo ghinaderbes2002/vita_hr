@@ -4808,7 +4808,10 @@ export default function ProstheticsCasePage() {
   };
 
   const buildUpperDto = (form = upperAssessForm, overrideSide?: "RIGHT" | "LEFT") => {
-    const f = form;
+    // The second side's sheet has no level-note row; it shares the first side's.
+    const f = form === upperAssessFormLeft && !form.amputationLevelNote
+      ? { ...form, amputationLevelNote: upperAssessForm.amputationLevelNote }
+      : form;
     const side = overrideSide ?? (f.amputationSide === "BILATERAL" ? f.side : (f.amputationSide as "LEFT" | "RIGHT") || f.side);
     return {
       side,
@@ -4995,10 +4998,14 @@ export default function ProstheticsCasePage() {
   /** isPrimary: ورقة الجانب الأول وحدها تعرض الصفوف المشتركة. */
   const upperLimbFormComplete = (f: ReturnType<typeof emptyUpperForm>, isPrimary: boolean) =>
     allFilled(f, [
-      "residualLimbLength", "residualLimbShape", "amputationLevelNote", "skinNotes",
+      "residualLimbLength", "residualLimbShape", "skinNotes",
       "skinAppearance", "skinColor", "skinTemperature", "scarCondition", "closureNotes",
       "generalHealthNotes", "otherLimbCondition",
     ]) &&
+    // "ملاحظة حول مستوى البتر" is one of the shared rows: in a bilateral case it
+    // is shown (and written) on the first side's sheet only, so requiring it on
+    // the second side left the save button disabled with no field to fill.
+    filledWhen(isPrimary, f.amputationLevelNote) &&
     filledWhen(!!f.painPresent, f.painTypes) &&
     filledWhen(f.painTypes.includes("OTHER"), f.painTypeOtherDetail) &&
     filledWhen(f.hasSkinGrafts, f.graftArea) &&
