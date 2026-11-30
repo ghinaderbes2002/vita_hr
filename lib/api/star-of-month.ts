@@ -197,6 +197,8 @@ export const starOfMonthApi = {
   /**
    * One vote per list. PEER: own company only, never oneself; ALREADY_VOTED (400)
    * on a second try. MANAGER and CEO vote in both companies.
+   * `candidateId` is the candidate's employeeId (the row id is accepted too, but
+   * the vote is counted by employee).
    */
   vote: async (year: number, month: number, kind: StarVoteKind, dto: { company: StarCompany; candidateId: string }) => {
     const path = kind === "CEO" ? "ceo-vote" : kind === "MANAGER" ? "manager-vote" : "vote";

@@ -248,7 +248,7 @@ function StarOfMonthContent() {
           : undefined}
         onConfirm={() => {
           if (pendingVote) {
-            castVote.mutate({ year, month, kind: pendingVote.kind, company: pendingVote.company, candidateId: pendingVote.candidate.id });
+            castVote.mutate({ year, month, kind: pendingVote.kind, company: pendingVote.company, candidateId: pendingVote.candidate.employeeId });
           }
           setPendingVote(null);
         }}
@@ -355,7 +355,7 @@ function CompanyList({
             if (viewer.canCeoVote && !ceoVote) actions.push({ kind: "CEO", label: t("voteAction.CEO") });
           }
           const myMarks: StarVoteKind[] = [peerVote, managerVote, ceoVote]
-            .filter((v): v is StarMyVote => !!v && v.candidateId === c.id)
+            .filter((v): v is StarMyVote => !!v && (v.candidateId === c.employeeId || v.candidateId === c.id))
             .map((v) => v.kind);
           return (
             <CandidateCard
