@@ -51,6 +51,17 @@ const priorityClasses: Record<string, string> = {
 
 type MaintenanceActionType = "manager-approve" | "manager-reject" | "executive-approve" | "executive-reject";
 
+// Whoever a request is waiting on may act on it, at any step. The CEO/CFO
+// steps have no reject permission of their own, so their approve one counts.
+const STEP_APPROVE_PERMISSIONS = [
+  PERMISSIONS.REQUESTS.MANAGER_APPROVE, PERMISSIONS.REQUESTS.HR_APPROVE, PERMISSIONS.REQUESTS.APPROVE,
+  PERMISSIONS.REQUESTS.CEO_APPROVE, PERMISSIONS.REQUESTS.CFO_APPROVE,
+];
+const STEP_REJECT_PERMISSIONS = [
+  PERMISSIONS.REQUESTS.MANAGER_REJECT, PERMISSIONS.REQUESTS.HR_REJECT, PERMISSIONS.REQUESTS.REJECT,
+  PERMISSIONS.REQUESTS.CEO_APPROVE, PERMISSIONS.REQUESTS.CFO_APPROVE,
+];
+
 export default function PendingManagerPage() {
   const t = useTranslations();
   const router = useRouter();
@@ -334,13 +345,14 @@ export default function PendingManagerPage() {
                               </>
                             ) : (
                               <>
-                                <ActionGuard permission={PERMISSIONS.REQUESTS.MANAGER_APPROVE}>
+                                {/* The list already holds only requests waiting on me, at whatever step (manager, HR, CEO); the server picks the step. */}
+                                <ActionGuard permissions={STEP_APPROVE_PERMISSIONS}>
                                   <DropdownMenuItem onClick={() => { setSelectedGeneric(req); setApproveDialogOpen(true); }}>
                                     <CheckCircle className="h-4 w-4 ml-2 text-green-600" />
                                     {t("requests.actions.approve")}
                                   </DropdownMenuItem>
                                 </ActionGuard>
-                                <ActionGuard permission={PERMISSIONS.REQUESTS.MANAGER_REJECT}>
+                                <ActionGuard permissions={STEP_REJECT_PERMISSIONS}>
                                   <DropdownMenuItem
                                     onClick={() => { setSelectedGeneric(req); setRejectDialogOpen(true); }}
                                     className="text-destructive"
