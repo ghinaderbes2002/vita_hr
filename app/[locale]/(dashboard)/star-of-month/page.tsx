@@ -110,8 +110,10 @@ function StarOfMonthContent() {
     company: (me as { company?: string } | undefined)?.company,
     canNominate: hasPermission(PERMISSIONS.STAR_OF_MONTH.NOMINATE),
     canPeerVote: hasPermission(PERMISSIONS.STAR_OF_MONTH.VOTE),
-    // The roles back the permissions up until they are assigned on every role.
-    canManagerVote: hasPermission(PERMISSIONS.STAR_OF_MONTH.MANAGER_VOTE) || hasRole(ROLES.DIRECT_MANAGER),
+    // Permission only: every direct manager (DIRECT_MANAGER) is not the
+    // administrative manager, so the role no longer opens this vote.
+    canManagerVote: hasPermission(PERMISSIONS.STAR_OF_MONTH.MANAGER_VOTE),
+    // The CEO role backs the permission up until it is assigned.
     canCeoVote: hasPermission(PERMISSIONS.STAR_OF_MONTH.CEO_VOTE) || hasRole(ROLES.CEO),
     canReward: hasPermission(PERMISSIONS.STAR_OF_MONTH.REWARD),
     myVotes,
