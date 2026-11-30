@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { CaseRowLink } from "@/components/clinic/case-row-link";
 import { useLocale, useTranslations } from "next-intl";
@@ -222,7 +223,7 @@ export default function OrthoticsListPage() {
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{fmt(r.createdAt)}</TableCell>
                     <TableCell>
-                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground"><Eye className="h-4 w-4" /></span>
+                      {/* A real link of its own: a phone may not stretch the row link over a table row. */}<Link href={`/${locale}/clinic/orthotics/${r.id}`} aria-label="عرض" className="relative z-10 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><Eye className="h-4 w-4" /></Link>
                     </TableCell>
                   </TableRow>
                 );
