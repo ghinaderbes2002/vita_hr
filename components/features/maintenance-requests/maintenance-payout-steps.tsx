@@ -1,6 +1,6 @@
 "use client";
 
-// صرف وإنجاز الصيانة — the four steps after the approvals:
+// صرف وإنجاز الصيانة — a tab on «بانتظار موافقتك»: the four steps after the approvals:
 //   4. PENDING_CASHBOX  → the main cashier pays out            (requests:cashbox-disburse)
 //   5. PENDING_RECEIPT  → logistics confirms the money arrived (requests:lo-approve)
 //   6. IN_PROGRESS      → logistics enters both costs → DONE   (requests:lo-approve)
@@ -12,8 +12,6 @@ import { Banknote, CheckCircle2, Eye, FileCheck2, Loader2, Paperclip, Receipt, X
 import { format } from "date-fns";
 import { ar } from "date-fns/locale";
 import { toast } from "sonner";
-import { PageHeader } from "@/components/shared/page-header";
-import { PageGuard } from "@/components/permissions/page-guard";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -64,18 +62,16 @@ const dateOf = (iso?: string | null) => (iso ? format(new Date(iso), "d MMM yyyy
 const personOf = (p?: { firstNameAr?: string; lastNameAr?: string } | null) =>
   p ? `${p.firstNameAr ?? ""} ${p.lastNameAr ?? ""}`.trim() : "—";
 
-export default function MaintenanceDisbursementPage() {
-  return (
-    <PageGuard permissions={[PERMISSIONS.REQUESTS.CASHBOX_DISBURSE, PERMISSIONS.REQUESTS.LO_APPROVE]}>
-      <Disbursement />
-    </PageGuard>
-  );
-}
-
-function Disbursement() {
+/** Who sees the tab at all: the main cashier or the logistics officer. */
+export function useMaintenancePayoutAccess() {
   const { hasPermission, isAdmin } = usePermissions();
   const isCashier = isAdmin() || hasPermission(PERMISSIONS.REQUESTS.CASHBOX_DISBURSE);
   const isLogistics = isAdmin() || hasPermission(PERMISSIONS.REQUESTS.LO_APPROVE);
+  return { isCashier, isLogistics, any: isCashier || isLogistics };
+}
+
+export function MaintenancePayoutSteps() {
+  const { isCashier, isLogistics } = useMaintenancePayoutAccess();
   const tabs: TabKey[] = [
     ...(isCashier ? (["disburse", "close"] as TabKey[]) : []),
     ...(isLogistics ? (["receipt", "costs"] as TabKey[]) : []),
@@ -84,11 +80,10 @@ function Disbursement() {
   const [details, setDetails] = useState<MaintenanceRequest | null>(null);
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="صرف وإنجاز الصيانة"
-        description="ما بعد الموافقات: صرف المبلغ، تأكيد استلامه، إدخال الكلفة، ثم الإقفال بمرفق"
-      />
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        ما بعد الموافقات: صرف المبلغ، تأكيد استلامه، إدخال الكلفة، ثم الإقفال بمرفق.
+      </p>
       <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)} className="space-y-4">
         <TabsList className="h-auto flex-wrap">
           {tabs.map((k) => (

@@ -30,6 +30,7 @@ import { RequestStatusBadge } from "@/components/features/requests/request-statu
 import { RequestActionDialog } from "@/components/features/requests/request-action-dialog";
 import { MaintenanceStatusBadge } from "@/components/features/maintenance-requests/maintenance-status-badge";
 import { LogisticsDialog } from "@/components/features/maintenance-requests/logistics-dialog";
+import { MaintenancePayoutSteps, useMaintenancePayoutAccess } from "@/components/features/maintenance-requests/maintenance-payout-steps";
 import {
   useAllMaintenanceRequests,
   useManagerApproveMaintenanceRequest,
@@ -70,6 +71,9 @@ export default function PendingManagerPage() {
 
   const { hasPermission, isAdmin, hasRole } = usePermissions();
   const isCeo = hasRole("CEO" as any);
+  const payout = useMaintenancePayoutAccess();
+  // The main cashier has no approvals of their own, so they land on their tab.
+  const canApproveAny = isAdmin() || hasPermission(PERMISSIONS.REQUESTS.MANAGER_APPROVE) || hasPermission(PERMISSIONS.REQUESTS.HR_APPROVE);
   const canManagerApprove = isAdmin() || hasPermission("maintenance:manager-approve" as any);
   const canLogistics = isAdmin() || hasPermission(PERMISSIONS.REQUESTS.LO_APPROVE);
   const canExecutiveApprove = isAdmin() || hasPermission(PERMISSIONS.REQUESTS.CEO_APPROVE);
@@ -237,9 +241,10 @@ export default function PendingManagerPage() {
         description={t("requests.pendingManagerDescription") || "الطلبات التي تنتظر موافقتك"}
       />
 
-      <Tabs defaultValue="admin" className="space-y-4">
-        <TabsList>
+      <Tabs defaultValue={!canApproveAny && payout.any ? "maintenance-payout" : "admin"} className="space-y-4">
+        <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="admin">{t("requests.tabs.adminRequests")}</TabsTrigger>
+          {payout.any && <TabsTrigger value="maintenance-payout">صرف وإنجاز الصيانة</TabsTrigger>}
           {(isCeo || isAdmin()) && (
             <TabsTrigger value="ceo-approved">الطلبات المعتمدة</TabsTrigger>
           )}
@@ -373,6 +378,13 @@ export default function PendingManagerPage() {
             </Table>
           </div>
         </TabsContent>
+
+        {/* ── Maintenance after the approvals: payout, receipt, costs, close ── */}
+        {payout.any && (
+          <TabsContent value="maintenance-payout">
+            <MaintenancePayoutSteps />
+          </TabsContent>
+        )}
 
         {/* ── CEO Approved requests tab ── */}
         {(isCeo || isAdmin()) && (
