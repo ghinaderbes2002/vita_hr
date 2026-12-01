@@ -70,6 +70,28 @@ export interface ReviewJustificationData {
 /** Same body as the manager review, but `decision` accepts the extra HR value. */
 export interface HrReviewJustificationData extends Omit<ReviewJustificationData, "decision"> {
   decision: HrDecision;
+  /**
+   * APPROVE_WITH_DEDUCTION only. ANNUAL_LEAVE takes `leaveDays` off the annual
+   * balance *instead of* the time deduction; left out, the time is deducted as before.
+   */
+  deductFrom?: "SALARY" | "ANNUAL_LEAVE";
+  /** With ANNUAL_LEAVE only — exactly 1 or 0.5. */
+  leaveDays?: 1 | 0.5;
+  /** Any of the three decisions. A failed warning never undoes the decision. */
+  issueWarning?: boolean;
+  /** Empty → the server writes a default reason. */
+  warningReason?: string;
+}
+
+/** The employee's annual balance this year, shown before a leave deduction. */
+export interface JustificationLeaveBalance {
+  year: number;
+  hasBalance: boolean;
+  totalDays?: number;
+  usedDays?: number;
+  pendingDays?: number;
+  carriedOverDays?: number;
+  available: number;
 }
 
 export interface JustificationQueryParams {
@@ -116,6 +138,13 @@ export const attendanceJustificationsApi = {
   managerReview: async (id: string, data: ReviewJustificationData): Promise<AttendanceJustification> => {
     const response = await apiClient.patch(`/attendance-justifications/${id}/manager-review`, data);
     return response.data.data;
+  },
+
+  /** Needs attendance.justifications.hr-review, like the review itself. */
+  leaveBalance: async (employeeId: string): Promise<JustificationLeaveBalance> => {
+    const response = await apiClient.get(`/attendance-justifications/leave-balance/${employeeId}`);
+    const d = response.data?.data ?? response.data;
+    return { ...d, available: Number(d?.available ?? 0), hasBalance: !!d?.hasBalance };
   },
 
   // HR review

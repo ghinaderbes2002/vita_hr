@@ -3,6 +3,7 @@
 // One attendance justification in full: the alert it answers, what the employee
 // wrote, the attachment, and every review step — plus the review actions, so a
 // reviewer never has to go back to the list to act.
+import { HrReviewExtras, EMPTY_HR_EXTRAS, hrExtrasToDto, useHrExtrasBlocked, type HrReviewExtrasValue } from "@/components/features/attendance/hr-review-extras";
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -130,6 +131,8 @@ export default function JustificationDetailPage() {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewType, setReviewType] = useState<"manager" | "hr">("manager");
   const [decision, setDecision] = useState<HrDecision>("APPROVE");
+  // Leave deduction / warning, offered on HR's decision only.
+  const [extras, setExtras] = useState<HrReviewExtrasValue>(EMPTY_HR_EXTRAS);
   const [notes, setNotes] = useState("");
 
   const canManagerReview = hasPermission("attendance.justifications.manager-review");
@@ -140,6 +143,7 @@ export default function JustificationDetailPage() {
   const openReview = (type: "manager" | "hr", dec: HrDecision) => {
     setReviewType(type);
     setDecision(dec);
+    setExtras(EMPTY_HR_EXTRAS);
     setNotes("");
     setReviewOpen(true);
   };
@@ -150,10 +154,12 @@ export default function JustificationDetailPage() {
       if (decision === "APPROVE_WITH_DEDUCTION") return; // not offered at this step
       await managerReview.mutateAsync({ id, data: { ...data, decision } });
     } else {
-      await hrReview.mutateAsync({ id, data: { ...data, decision } });
+      await hrReview.mutateAsync({ id, data: { ...data, decision, ...hrExtrasToDto(extras, decision) } });
     }
     setReviewOpen(false);
   };
+
+  const extrasBlocked = useHrExtrasBlocked(item?.employeeId, decision, extras);
 
   const decisionTitle =
     decision === "REJECT"
@@ -331,6 +337,9 @@ export default function JustificationDetailPage() {
                 )}
               </div>
             )}
+            {reviewType === "hr" && (
+              <HrReviewExtras employeeId={item.employeeId} decision={decision} value={extras} onChange={setExtras} />
+            )}
             <div className="space-y-2">
               <Label>{t("attendance.alertFields.managerNotes")}</Label>
               <Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -344,7 +353,7 @@ export default function JustificationDetailPage() {
               variant={decision === "REJECT" ? "destructive" : "default"}
               className={decision === "APPROVE_WITH_DEDUCTION" ? "bg-amber-600 hover:bg-amber-700" : undefined}
               onClick={submitReview}
-              disabled={isPending}
+              disabled={isPending || (reviewType === "hr" && extrasBlocked)}
             >
               {decisionAction}
             </Button>

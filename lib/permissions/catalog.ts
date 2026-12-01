@@ -118,6 +118,10 @@ export const PERMISSIONS = {
     MANAGER_REVIEW: "attendance.justifications.manager-review",
     HR_REVIEW: "attendance.justifications.hr-review",
   },
+  /** إنذارات الموظف: إصدارها وعرضها وإلغاؤها (كل 3 فعّالة تنزل سطراً بالإضبارة). */
+  HR_WARNINGS: {
+    ISSUE: "hr.warnings.issue",
+  },
   ATTENDANCE_REPORTS: {
     READ: "attendance.reports.read",
   },

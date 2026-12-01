@@ -81,13 +81,24 @@ export function useManagerReviewJustification() {
   });
 }
 
+export function useJustificationLeaveBalance(employeeId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ["justification-leave-balance", employeeId],
+    queryFn: () => attendanceJustificationsApi.leaveBalance(employeeId!),
+    enabled: !!employeeId && enabled,
+    staleTime: 0,
+  });
+}
+
 export function useHrReviewJustification() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: HrReviewJustificationData }) =>
       attendanceJustificationsApi.hrReview(id, data),
-    onSuccess: () => {
+    onSuccess: (_, { data }) => {
       queryClient.invalidateQueries({ queryKey: ["justifications"] });
+      queryClient.invalidateQueries({ queryKey: ["justification-leave-balance"] });
+      if (data.issueWarning) queryClient.invalidateQueries({ queryKey: ["employee-warnings"] });
       toast.success("تم إرسال القرار بنجاح");
     },
     onError: (error: any) => {

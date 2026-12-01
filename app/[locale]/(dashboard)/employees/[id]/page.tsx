@@ -1,5 +1,6 @@
 "use client";
 
+import { EmployeeWarningsCard } from "@/components/features/employees/employee-warnings-card";
 import { phoneError } from "@/lib/utils/phone";
 import { toast } from "sonner";
 import { useRef, useState } from "react";
@@ -1786,6 +1787,9 @@ export default function EmployeeDetailsPage() {
 
       {/* ─── السجل التأديبي والمكافآت ──────────────────────── */}
       <_DisciplinaryTab employeeId={employeeId} />
+
+      {/* ─── الإنذارات (hr.warnings.issue) ─────────────────── */}
+      <EmployeeWarningsCard employeeId={employeeId} />
 
       {/* ─── السجل الوظيفي ──────────────────────────────────── */}
       <Card>
