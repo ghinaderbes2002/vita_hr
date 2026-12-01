@@ -210,6 +210,8 @@ export const PERMISSIONS = {
     CEO_APPROVE: "requests:ceo-approve",
     CFO_APPROVE: "requests:cfo-approve",
     LO_APPROVE: "requests:lo-approve",
+    /** The main cashier: pays out an approved maintenance request and closes it. */
+    CASHBOX_DISBURSE: "requests:cashbox-disburse",
     READ_ALL_STEPS: "requests:read-all-steps",
     MANAGE_WORKFLOWS: "requests:manage-workflows",
     HIRING_COMPLETE: "requests:hiring:complete",

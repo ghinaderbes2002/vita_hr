@@ -237,6 +237,7 @@
     "patientAppRatings": "تقييمات المعالجين",
     "maintenanceRequests": "طلبات الصيانة",
     "maintenanceLog": "سجل الصيانة",
+    "maintenanceDisbursement": "صرف وإنجاز الصيانة",
     "myMaintenanceRequests": "طلبات صيانتي",
     "maintenancePending": "الصيانة المعلقة",
     "myMaintenanceTasks": "مهام الصيانة الخاصة بي"
@@ -1549,7 +1550,11 @@
       "PENDING_LOGISTICS": "بانتظار اللوجستي",
       "PENDING_EXECUTIVE": "بانتظار المدير التنفيذي",
       "ASSIGNED": "مكلَّف",
-      "DONE": "منجز"
+      "DONE": "منجز",
+      "PENDING_CASHBOX": "بانتظار الصرف",
+      "PENDING_RECEIPT": "بانتظار استلام المبلغ",
+      "IN_PROGRESS": "قيد التنفيذ",
+      "COMPLETED": "مُقفل"
     },
     "actions": {
       "submit": "تقديم",
@@ -6557,8 +6562,13 @@
       "PENDING_LOGISTICS": "بانتظار اللوجستي",
       "PENDING_EXECUTIVE": "بانتظار التنفيذي",
       "ASSIGNED": "مكلَّف",
-      "DONE": "منجز",
-      "REJECTED": "مرفوض"
+      "DONE": "منجز — بانتظار الإقفال",
+      "REJECTED": "مرفوض",
+      "PENDING_CASHBOX": "بانتظار الصرف",
+      "PENDING_RECEIPT": "بانتظار استلام المبلغ",
+      "IN_PROGRESS": "قيد التنفيذ",
+      "COMPLETED": "مُقفل",
+      "CANCELLED": "ملغى"
     },
     "log": {
       "title": "سجل الصيانة",

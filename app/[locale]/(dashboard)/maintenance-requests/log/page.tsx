@@ -30,7 +30,8 @@ const PRIORITY_CLASSES: Record<string, string> = {
 
 /** Every state a logged request can be in, in the order the request moves. */
 const STATUSES: MaintenanceStatus[] = [
-  "PENDING_LOGISTICS", "PENDING_EXECUTIVE", "ASSIGNED", "DONE", "REJECTED",
+  "PENDING_LOGISTICS", "PENDING_EXECUTIVE", "PENDING_CASHBOX", "PENDING_RECEIPT", "IN_PROGRESS",
+  "DONE", "COMPLETED", "ASSIGNED", "REJECTED", "CANCELLED",
 ];
 
 export default function MaintenanceLogPage() {

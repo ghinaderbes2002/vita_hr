@@ -76,9 +76,14 @@ const KIND_META: Record<Kind, { icon: any; color: string; chip: string }> = {
   probation:   { icon: ShieldCheck, color: "#8b5cf6", chip: "bg-violet-500/10 text-violet-600 dark:text-violet-400" },
 };
 
+// The first array found, in the shapes the endpoints answer with. /job-applications
+// sends { success, data: { data: [...] } }, which the old order missed: it took
+// `data` (an object) and gave back nothing, so hiring always read 0.
 const itemsOf = (res: any): any[] => {
-  const v = res?.data?.items ?? res?.items ?? res?.data?.data?.items ?? res?.data ?? res;
-  return Array.isArray(v) ? v : [];
+  for (const v of [res?.data?.items, res?.items, res?.data?.data?.items, res?.data?.data, res?.data, res]) {
+    if (Array.isArray(v)) return v;
+  }
+  return [];
 };
 const totalOf = (res: any): number => res?.total ?? res?.data?.total ?? res?.meta?.total ?? 0;
 const nameOf = (e?: { firstNameAr?: string; lastNameAr?: string } | null) =>
@@ -247,13 +252,23 @@ export function CEODashboard({ d, locale, router }: { d: any; locale: string; ro
   // ── Decision sources ───────────────────────────────────────────────────────
   const adminQ = usePendingMyApproval({ limit: 50 });
   const maintQ = useAllMaintenanceRequests({ status: "PENDING_EXECUTIVE", limit: 50 }, { enabled: canExec });
-  // Website applications wait on the CEO at ACCEPTED; ceo-approve moves them to
-  // HIRED. `finalStageCandidates` in the dashboard payload is the separate
+  // Applications wait on the CEO under two statuses: PENDING_CEO_APPROVAL, which
+  // HR sets when referring one now, and ACCEPTED, the older route. Asking for
+  // ACCEPTED alone showed none of the current ones — the applications screen
+  // counts both, so this does too. ceo-approve moves either to HIRED.
+  // `finalStageCandidates` in the dashboard payload is the separate
   // internal-candidate system, which has no screen or action here.
-  const hiringParams = { status: "ACCEPTED", limit: 50 };
   const hiringQ = useQuery({
-    queryKey: ["job-applications", hiringParams],
-    queryFn: () => jobApplicationsApi.getAll(hiringParams),
+    queryKey: ["job-applications", "awaiting-ceo"],
+    queryFn: async () => {
+      const [referred, accepted] = await Promise.all([
+        jobApplicationsApi.getAll({ status: "PENDING_CEO_APPROVAL", limit: 50 }),
+        jobApplicationsApi.getAll({ status: "ACCEPTED", limit: 50 }),
+      ]);
+      const byId = new Map<string, any>();
+      for (const a of [...itemsOf(referred), ...itemsOf(accepted)]) byId.set(a.id, a);
+      return { items: [...byId.values()] };
+    },
     enabled: canHire,
   });
   const probationQ = usePendingMyAction();

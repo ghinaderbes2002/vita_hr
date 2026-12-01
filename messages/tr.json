@@ -449,6 +449,7 @@
     "myProfile": "Profilim",
     "maintenanceRequests": "Bakım Talepleri",
     "maintenanceLog": "Bakım kaydı",
+    "maintenanceDisbursement": "Bakım ödemeleri",
     "myMaintenanceRequests": "Bakım Taleplerim",
     "maintenancePending": "Bekleyen Bakım",
     "myMaintenanceTasks": "Bakım Görevlerim"
@@ -1310,7 +1311,11 @@
       "APPROVED": "Onaylandı",
       "REJECTED": "Reddedildi",
       "CANCELLED": "İptal Edildi",
-      "PENDING_EXIT_INTERVIEW": "Çıkış Mülakatı Bekliyor"
+      "PENDING_EXIT_INTERVIEW": "Çıkış Mülakatı Bekliyor",
+      "PENDING_CASHBOX": "Ödeme bekliyor",
+      "PENDING_RECEIPT": "Teslim onayı bekliyor",
+      "IN_PROGRESS": "Devam ediyor",
+      "COMPLETED": "Kapatıldı"
     },
     "actions": {
       "submit": "Gönder",
@@ -5413,8 +5418,13 @@
       "PENDING_LOGISTICS": "Lojistik İşlemi Bekleniyor",
       "PENDING_EXECUTIVE": "Direktör Onayı Bekleniyor",
       "ASSIGNED": "Atandı",
-      "DONE": "Tamamlandı",
-      "REJECTED": "Reddedildi"
+      "DONE": "Tamamlandı — kapanış bekliyor",
+      "REJECTED": "Reddedildi",
+      "PENDING_CASHBOX": "Ödeme bekliyor",
+      "PENDING_RECEIPT": "Teslim onayı bekliyor",
+      "IN_PROGRESS": "Devam ediyor",
+      "COMPLETED": "Kapatıldı",
+      "CANCELLED": "İptal edildi"
     },
     "log": {
       "title": "Bakım kaydı",

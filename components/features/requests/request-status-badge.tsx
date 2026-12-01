@@ -16,7 +16,11 @@ const statusVariantMap: Record<RequestStatus, "default" | "secondary" | "destruc
   PENDING_LOGISTICS: "secondary",
   PENDING_EXECUTIVE: "secondary",
   ASSIGNED: "secondary",
+  PENDING_CASHBOX: "secondary",
+  PENDING_RECEIPT: "secondary",
+  IN_PROGRESS: "secondary",
   DONE: "default",
+  COMPLETED: "default",
 };
 
 const statusColorMap: Record<RequestStatus, string> = {
@@ -31,7 +35,11 @@ const statusColorMap: Record<RequestStatus, string> = {
   PENDING_LOGISTICS: "text-cyan-600 border-cyan-300 bg-cyan-50 dark:bg-cyan-950",
   PENDING_EXECUTIVE: "text-violet-600 border-violet-300 bg-violet-50 dark:bg-violet-950",
   ASSIGNED: "text-indigo-600 border-indigo-300 bg-indigo-50 dark:bg-indigo-950",
-  DONE: "text-green-600 border-green-300 bg-green-50 dark:bg-green-950",
+  PENDING_CASHBOX: "text-amber-700 border-amber-300 bg-amber-50 dark:bg-amber-950",
+  PENDING_RECEIPT: "text-orange-600 border-orange-300 bg-orange-50 dark:bg-orange-950",
+  IN_PROGRESS: "text-sky-600 border-sky-300 bg-sky-50 dark:bg-sky-950",
+  DONE: "text-teal-600 border-teal-300 bg-teal-50 dark:bg-teal-950",
+  COMPLETED: "text-green-600 border-green-300 bg-green-50 dark:bg-green-950",
 };
 
 interface RequestStatusBadgeProps {

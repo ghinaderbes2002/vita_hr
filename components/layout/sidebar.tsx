@@ -22,6 +22,7 @@ import {
   CalendarDays,
   Calendar,
   Wallet,
+  Wrench,
   FileText,
   PlusCircle,
   Clock,
@@ -214,6 +215,8 @@ const navigation: NavItem[] = [
           { title: "nav.pendingManagerApproval", href: "/requests/pending-manager", icon: Clock, permissions: ["requests:manager-approve", "requests:hr-approve"] },
           // سجل الصيانة: لمن يتخذ القرار اللوجستي، ويعرض الطلبات بكل حالاتها.
           { title: "nav.maintenanceLog", href: "/maintenance-requests/log", icon: ClipboardList, permission: "requests:lo-approve" },
+          // ما بعد الموافقات: صرف أمين الصندوق، استلام اللوجستي، الكلفة، الإقفال.
+          { title: "nav.maintenanceDisbursement", href: "/maintenance-requests/disbursement", icon: Wallet, permissions: ["requests:cashbox-disburse", "requests:lo-approve"] },
           { title: "nav.allRequests", href: "/requests/all", icon: ClipboardList, permission: "requests:read", showForRoles: ["hr_manager", "مدير الموارد البشرية"] },
         ],
       },
@@ -416,6 +419,7 @@ const navigation: NavItem[] = [
       { title: "nav.cashboxTransactions", href: "/cashbox/transactions", icon: ArrowLeftRight, permission: "cashbox.transactions.read" },
       { title: "nav.cashboxCounts", href: "/cashbox/counts", icon: ClipboardCheck, permission: "cashbox.counts.read" },
       { title: "nav.cashboxCurrencies", href: "/cashbox/currencies", icon: Coins, permission: "cashbox.boxes.read" },
+      { title: "nav.maintenanceDisbursement", href: "/maintenance-requests/disbursement", icon: Wrench, permission: "requests:cashbox-disburse" },
     ],
   },
   {

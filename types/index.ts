@@ -25,7 +25,11 @@ export type RequestStatus =
   | "PENDING_LOGISTICS"
   | "PENDING_EXECUTIVE"
   | "ASSIGNED"
-  | "DONE";
+  | "DONE"
+  | "PENDING_CASHBOX"
+  | "PENDING_RECEIPT"
+  | "IN_PROGRESS"
+  | "COMPLETED";
 
 export type ApproverRole =
   // leave requests only — present when the request names a substitute

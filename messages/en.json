@@ -449,6 +449,7 @@
     "myProfile": "My Profile",
     "maintenanceRequests": "Maintenance Requests",
     "maintenanceLog": "Maintenance log",
+    "maintenanceDisbursement": "Maintenance payouts",
     "myMaintenanceRequests": "My Maintenance Requests",
     "maintenancePending": "Pending Maintenance",
     "myMaintenanceTasks": "My Maintenance Tasks"
@@ -1312,7 +1313,11 @@
       "APPROVED": "Approved",
       "REJECTED": "Rejected",
       "CANCELLED": "Cancelled",
-      "PENDING_EXIT_INTERVIEW": "Pending Exit Interview"
+      "PENDING_EXIT_INTERVIEW": "Pending Exit Interview",
+      "PENDING_CASHBOX": "Pending disbursement",
+      "PENDING_RECEIPT": "Pending receipt",
+      "IN_PROGRESS": "In progress",
+      "COMPLETED": "Closed"
     },
     "actions": {
       "submit": "Submit",
@@ -6331,8 +6336,13 @@
       "PENDING_LOGISTICS": "Pending Logistics",
       "PENDING_EXECUTIVE": "Pending Executive",
       "ASSIGNED": "Assigned",
-      "DONE": "Done",
-      "REJECTED": "Rejected"
+      "DONE": "Done — pending close",
+      "REJECTED": "Rejected",
+      "PENDING_CASHBOX": "Pending disbursement",
+      "PENDING_RECEIPT": "Pending receipt",
+      "IN_PROGRESS": "In progress",
+      "COMPLETED": "Closed",
+      "CANCELLED": "Cancelled"
     },
     "log": {
       "title": "Maintenance log",

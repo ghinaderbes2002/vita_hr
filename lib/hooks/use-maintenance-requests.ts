@@ -133,6 +133,51 @@ export function useExecutiveRejectMaintenanceRequest() {
   });
 }
 
+const errorText = (error: unknown, fallback: string) => {
+  const data = (error as { response?: { data?: { message?: string; error?: { message?: string } } } })?.response?.data;
+  return data?.error?.message || data?.message || fallback;
+};
+
+/** Shared shape for the four post-approval steps. */
+function useMaintenanceStep<V>(fn: (v: V) => Promise<unknown>, done: string, failed: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [QK] });
+      queryClient.invalidateQueries({ queryKey: ["maintenance-log"] });
+      toast.success(done);
+    },
+    onError: (error: unknown) => toast.error(errorText(error, failed)),
+  });
+}
+
+export const useCashboxDisburseMaintenance = () =>
+  useMaintenanceStep(
+    ({ id, notes }: { id: string; notes?: string }) => maintenanceRequestsApi.cashboxDisburse(id, notes),
+    "تم تسجيل صرف المبلغ", "فشل تسجيل الصرف",
+  );
+
+export const useConfirmMaintenanceReceipt = () =>
+  useMaintenanceStep(
+    (id: string) => maintenanceRequestsApi.confirmReceipt(id),
+    "تم تأكيد استلام المبلغ", "فشل تأكيد الاستلام",
+  );
+
+export const useSubmitMaintenanceCosts = () =>
+  useMaintenanceStep(
+    ({ id, ...dto }: { id: string; actualCost: number; completionCost: number; notes?: string }) =>
+      maintenanceRequestsApi.submitCosts(id, dto),
+    "تم حفظ الكلفة وإنهاء الصيانة", "فشل حفظ الكلفة",
+  );
+
+export const useCashboxCompleteMaintenance = () =>
+  useMaintenanceStep(
+    ({ id, ...dto }: { id: string; attachmentUrl: string; notes?: string }) =>
+      maintenanceRequestsApi.cashboxComplete(id, dto),
+    "تم إقفال طلب الصيانة", "فشل الإقفال",
+  );
+
 export function useCompleteMaintenanceTask() {
   const queryClient = useQueryClient();
   return useMutation({
