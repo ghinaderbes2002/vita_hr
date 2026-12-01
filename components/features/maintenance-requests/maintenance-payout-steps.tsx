@@ -1,11 +1,12 @@
 "use client";
 
-// The four maintenance steps after the approvals. They show up inside
-// «بانتظار موافقتك ← طلبات إدارية» like any request waiting on the viewer:
+// The four maintenance steps after the approvals. GET /requests/pending-my-approval
+// returns them like any request waiting on the viewer:
 //   PENDING_CASHBOX  → the main cashier pays out            (requests:cashbox-disburse)
 //   PENDING_RECEIPT  → logistics confirms the money arrived (requests:lo-approve)
 //   IN_PROGRESS      → logistics enters both costs → DONE   (requests:lo-approve)
 //   DONE             → the cashier closes with an attachment → COMPLETED
+//                      (only DONE requests that went through the costs step)
 
 import { useRef, useState } from "react";
 import { Banknote, CheckCircle2, FileCheck2, Loader2, Paperclip, Receipt, X, type LucideIcon } from "lucide-react";
@@ -20,7 +21,7 @@ import {
 import { usePermissions } from "@/lib/hooks/use-permissions";
 import { useMyEmployee } from "@/lib/hooks/use-employees";
 import {
-  useAllMaintenanceRequests, useCashboxCompleteMaintenance, useCashboxDisburseMaintenance,
+  useCashboxCompleteMaintenance, useCashboxDisburseMaintenance,
   useConfirmMaintenanceReceipt, useSubmitMaintenanceCosts,
 } from "@/lib/hooks/use-maintenance-requests";
 import { PERMISSIONS } from "@/lib/permissions/catalog";
@@ -55,37 +56,6 @@ function usePayoutAccess() {
   return {
     cashier: isAdmin() || hasPermission(PERMISSIONS.REQUESTS.CASHBOX_DISBURSE),
     logistics: isAdmin() || hasPermission(PERMISSIONS.REQUESTS.LO_APPROVE),
-  };
-}
-
-const listOf = (d: unknown): MaintenanceRequest[] => {
-  const x = d as { data?: { items?: MaintenanceRequest[] } | MaintenanceRequest[]; items?: MaintenanceRequest[] } | undefined;
-  if (Array.isArray(x?.data)) return x.data;
-  return x?.data?.items ?? x?.items ?? [];
-};
-
-/**
- * The maintenance requests sitting at a step the viewer acts on — merged into
- * the pending list, since the approvals endpoint doesn't return these steps.
- */
-export function usePayoutQueue(): { items: MaintenanceRequest[]; isLoading: boolean } {
-  const access = usePayoutAccess();
-  const q = (step: PayoutStep) =>
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    useAllMaintenanceRequests({ status: STEPS[step].status, limit: 100 }, { enabled: access[STEPS[step].who] });
-  const disburse = q("disburse");
-  const receipt = q("receipt");
-  const costs = q("costs");
-  const close = q("close");
-  const parts = [
-    access.cashier ? listOf(disburse.data) : [],
-    access.logistics ? listOf(receipt.data) : [],
-    access.logistics ? listOf(costs.data) : [],
-    access.cashier ? listOf(close.data) : [],
-  ];
-  return {
-    items: parts.flat(),
-    isLoading: [disburse, receipt, costs, close].some((x) => x.isLoading && x.fetchStatus !== "idle"),
   };
 }
 

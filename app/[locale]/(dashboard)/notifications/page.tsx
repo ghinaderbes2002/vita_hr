@@ -8,7 +8,7 @@ import { ar } from "date-fns/locale";
 import {
   Bell, CheckCheck, AlertTriangle, CheckCircle2, XCircle, Info, ExternalLink,
   Clock, FileWarning, CalendarX, CalendarClock, User, ClipboardList, FileCheck, Briefcase,
-  Cake, UserPlus, FileX, ListTodo, UserX, Filter, ChevronDown, Mail, Trophy, Star, CalendarPlus, Banknote,
+  Cake, UserPlus, FileX, ListTodo, UserX, Filter, ChevronDown, Mail, Trophy, Star, CalendarPlus, Banknote, Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -70,6 +70,10 @@ const TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string; label:
   CASH_RECEIPT_PENDING: { icon: Banknote, color: "text-amber-600", bg: "bg-amber-100", label: "مبلغ بانتظار تأكيد استلامك" },
   CASH_RECEIPT_CONFIRMED: { icon: Banknote, color: "text-green-600", bg: "bg-green-100", label: "تأكّد الاستلام" },
   CASH_RECEIPT_REJECTED: { icon: Banknote, color: "text-red-600", bg: "bg-red-100", label: "رُفض الاستلام" },
+  MAINTENANCE_PENDING_CASHBOX: { icon: Banknote, color: "text-amber-600", bg: "bg-amber-100", label: "صيانة بانتظار الصرف" },
+  MAINTENANCE_PENDING_RECEIPT: { icon: Banknote, color: "text-orange-600", bg: "bg-orange-100", label: "صيانة بانتظار تأكيد استلام المبلغ" },
+  MAINTENANCE_PENDING_CLOSE: { icon: FileCheck, color: "text-indigo-600", bg: "bg-indigo-100", label: "صيانة بانتظار الإقفال" },
+  MAINTENANCE_COMPLETED: { icon: Wrench, color: "text-green-600", bg: "bg-green-100", label: "اكتملت الصيانة" },
   PATIENT_SURVEY_REQUIRED:        { icon: Star,          color: "text-amber-600",  bg: "bg-amber-100",  label: "استبيان رضا مطلوب" },
   JOB_APPLICATION_SUBMITTED:      { icon: Briefcase,     color: "text-teal-600",   bg: "bg-teal-100",   label: "طلب توظيف جديد" },
   GENERAL:                        { icon: Info,         color: "text-gray-600",   bg: "bg-gray-100",   label: "عام" },
@@ -84,6 +88,12 @@ const TYPE_LABELS: Record<string, string> = Object.fromEntries(
 /** data.type first — appointment notices are GENERAL with their real kind there. */
 function getConfig(type: string, dataType?: unknown) {
   return (typeof dataType === "string" && TYPE_CONFIG[dataType]) || TYPE_CONFIG[type] || TYPE_CONFIG.GENERAL;
+}
+
+/** The kind used by the type filter: a known data.type before the column, which is GENERAL for many. */
+function kindOf(n: Notification): string {
+  const dataType = (n.data as Record<string, unknown> | null | undefined)?.type;
+  return typeof dataType === "string" && TYPE_CONFIG[dataType] ? dataType : n.type;
 }
 
 const PAGE_SIZE = 20;
@@ -138,14 +148,14 @@ export default function NotificationsPage() {
   const notifList: Notification[] = accumulated;
 
   const filtered = notifList.filter((n) => {
-    if (typeFilter !== "all" && n.type !== typeFilter) return false;
+    if (typeFilter !== "all" && kindOf(n) !== typeFilter) return false;
     return true;
   });
 
   const hasMore = pageData ? page < pageData.totalPages : false;
   const unreadCount = notifList.filter((n) => !n.isRead).length;
 
-  const usedTypes = [...new Set(notifList.map((n) => n.type))];
+  const usedTypes = [...new Set(notifList.map(kindOf))];
 
   // A justification notification lands a reviewer on the request itself and the
   // employee on their own list.

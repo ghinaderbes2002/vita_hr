@@ -31,7 +31,7 @@ import { RequestActionDialog } from "@/components/features/requests/request-acti
 import { MaintenanceStatusBadge } from "@/components/features/maintenance-requests/maintenance-status-badge";
 import { LogisticsDialog } from "@/components/features/maintenance-requests/logistics-dialog";
 import {
-  PayoutStepDialog, PayoutStepIcon, payoutStepLabel, usePayoutQueue, usePayoutStepOf, type PayoutStep,
+  PayoutStepDialog, PayoutStepIcon, payoutStepLabel, usePayoutStepOf, type PayoutStep,
 } from "@/components/features/maintenance-requests/maintenance-payout-steps";
 import {
   useAllMaintenanceRequests,
@@ -74,8 +74,7 @@ export default function PendingManagerPage() {
   const { hasPermission, isAdmin, hasRole } = usePermissions();
   const isCeo = hasRole("CEO" as any);
   // Maintenance after the approvals (payout, receipt, costs, close) waits on
-  // the cashier or logistics; those rows join this same list.
-  const payoutQueue = usePayoutQueue();
+  // the cashier or logistics; pending-my-approval returns those rows too.
   const payoutStepOf = usePayoutStepOf();
   const [payoutAction, setPayoutAction] = useState<{ step: PayoutStep; req: MaintenanceRequest } | null>(null);
   const canManagerApprove = isAdmin() || hasPermission("maintenance:manager-approve" as any);
@@ -99,10 +98,8 @@ export default function PendingManagerPage() {
   const empMap = new Map(
     (Array.isArray(allEmployeesData) ? allEmployeesData : []).map((e: any) => [e.id, e])
   );
-  const genericRequests: Request[] = [
-    ...requests,
-    ...(payoutQueue.items.filter((m) => !requests.some((r) => r.id === m.id)) as unknown as Request[]),
-  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const genericRequests: Request[] = [...requests]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   const maintenancePendingItems = requests.filter((r) => (r as any).type === "MAINTENANCE") as any[];
 
   const handleApproveConfirm = async (notes: string) => {
