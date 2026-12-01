@@ -19,6 +19,11 @@ export const APPROVER_ROLE_LABELS: Record<string, string> = {
   CFO: "المدير المالي",
   LOGISTICS: "مسؤول اللوجستي",
   ASSIGNED_EMPLOYEE: "الموظف المكلَّف",
+  // Maintenance after the approvals (built on the request page, no endpoint).
+  CASHIER_DISBURSE: "أمين الصندوق — صرف المبلغ",
+  LOGISTICS_RECEIPT: "اللوجستي — استلام المبلغ",
+  LOGISTICS_COSTS: "اللوجستي — إدخال الكلفة",
+  CASHIER_CLOSE: "أمين الصندوق — الإقفال بمرفق",
   QS: "مشرف الجودة",
 };
 

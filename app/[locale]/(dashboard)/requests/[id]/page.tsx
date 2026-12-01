@@ -197,31 +197,22 @@ function renderDetailValue(value: any, employeeMap: Record<string, string> = {})
   return <span>{String(value)}</span>;
 }
 
-// The direct manager is no longer part of the route: a maintenance request goes
-// from the requester straight to the logistics officer. PENDING_MANAGER is kept
-// only so requests filed before that change still render at the right stage.
+// Maintenance has no approval-steps endpoint: its path is built here from the
+// request's status and the stamps in `details`.
+//
+// Current route: logistics → executive (only above 100$) → the cashier pays out
+// → logistics confirms receipt → logistics enters the costs → the cashier
+// closes it. Requests approved before the cashbox steps existed went to an
+// assigned employee instead (ASSIGNED → DONE) and keep that older path.
+// PENDING_MANAGER predates both and counts as waiting on logistics.
 const MAINTENANCE_STATUS_ORDER = [
-  "PENDING_LOGISTICS", "PENDING_EXECUTIVE", "ASSIGNED", "DONE",
+  "PENDING_LOGISTICS", "PENDING_EXECUTIVE", "PENDING_CASHBOX", "PENDING_RECEIPT",
+  "IN_PROGRESS", "DONE", "COMPLETED",
 ];
 
 function buildMaintenancePath(req: any): ApprovalStep[] {
   const status: string = req.status ?? "";
-  // An old request still sitting with the manager counts as waiting on logistics.
-  const rank = MAINTENANCE_STATUS_ORDER.indexOf(
-    status === "PENDING_MANAGER" ? "PENDING_LOGISTICS" : status,
-  );
-  const isRejected = status === "REJECTED";
-
-  const rejectedAtLogistics =
-    isRejected && req.logisticsStatus === "REJECTED";
-  const rejectedAtExecutive =
-    isRejected && req.executiveStatus === "REJECTED";
-
-  // Was the executive step ever used?
-  const hadExecutive =
-    status === "PENDING_EXECUTIVE" ||
-    req.executiveStatus != null ||
-    rank >= 2 && req.executiveReviewedAt != null;
+  const d = req.details ?? {};
 
   const mkStep = (
     id: string,
@@ -239,29 +230,65 @@ function buildMaintenancePath(req: any): ApprovalStep[] {
     notes: notes ?? undefined,
   } as any);
 
-  // ── Step 1: Logistics ──
+  const isRejected = status === "REJECTED";
+  const isClosedEarly = isRejected || status === "CANCELLED";
+  const rejectedAtLogistics = isRejected && req.logisticsStatus === "REJECTED";
+  const rejectedAtExecutive = isRejected && req.executiveStatus === "REJECTED";
+  const logisticsAt = req.logisticsReviewedAt ?? req.logisticsProcessedAt ?? d.logisticsAt;
+  const executiveAt = req.executiveReviewedAt ?? d.executiveAt;
+
+  // The older route: an employee was assigned and pressed «تم التنفيذ».
+  const legacy =
+    status === "ASSIGNED" ||
+    (status === "DONE" && !d.costsEnteredAt && !d.disbursedAt);
+
+  const rank = MAINTENANCE_STATUS_ORDER.indexOf(
+    status === "PENDING_MANAGER" ? "PENDING_LOGISTICS"
+    : legacy ? "PENDING_CASHBOX" // past both approvals
+    : status,
+  );
+  const passed = (stepRank: number) => rank > stepRank;
+
+  const hadExecutive =
+    !d.executiveSkipped &&
+    (status === "PENDING_EXECUTIVE" || req.executiveStatus != null || executiveAt != null);
+
   const lgSt: ApprovalStatus =
     rejectedAtLogistics ? "REJECTED"
-    : rank >= 1 || req.logisticsStatus === "APPROVED" ? "APPROVED"
+    : passed(0) || req.logisticsStatus === "APPROVED" ? "APPROVED"
+    : isClosedEarly ? "SKIPPED"
     : "PENDING";
 
-  // ── Step 2: Executive ──
   const execSt: ApprovalStatus =
-    !hadExecutive ? "SKIPPED"
-    : rejectedAtExecutive ? "REJECTED"
-    : rank >= 2 || req.executiveStatus === "APPROVED" ? "APPROVED"
+    rejectedAtExecutive ? "REJECTED"
+    : !hadExecutive ? "SKIPPED"
+    : passed(1) || req.executiveStatus === "APPROVED" ? "APPROVED"
+    : isClosedEarly ? "SKIPPED"
     : "PENDING";
 
-  // ── Step 3: Assigned employee ──
-  const assignedSt: ApprovalStatus =
-    status === "DONE" ? "APPROVED"
-    : status === "ASSIGNED" ? "PENDING"
-    : "PENDING";
+  const approvals = [
+    mkStep("m1", 1, "LOGISTICS", lgSt, logisticsAt, req.logisticsNotes),
+    mkStep("m2", 2, "CEO", execSt, executiveAt, req.executiveNotes),
+  ];
+
+  if (legacy) {
+    return [
+      ...approvals,
+      mkStep("m3", 3, "ASSIGNED_EMPLOYEE", status === "DONE" ? "APPROVED" : "PENDING", req.completedAt ?? d.executedAt),
+    ];
+  }
+
+  // A later step is done once the request has moved past it; nothing after a
+  // rejection or cancellation will happen.
+  const later = (stepRank: number): ApprovalStatus =>
+    passed(stepRank) ? "APPROVED" : isClosedEarly ? "SKIPPED" : "PENDING";
 
   return [
-    mkStep("m1", 1, "LOGISTICS", lgSt, req.logisticsReviewedAt ?? req.logisticsProcessedAt, req.logisticsNotes),
-    mkStep("m2", 2, "CEO", execSt, req.executiveReviewedAt, req.executiveNotes),
-    mkStep("m3", 3, "ASSIGNED_EMPLOYEE", assignedSt, req.completedAt ?? undefined),
+    ...approvals,
+    mkStep("m3", 3, "CASHIER_DISBURSE", later(2), d.disbursedAt, d.disburseNotes),
+    mkStep("m4", 4, "LOGISTICS_RECEIPT", later(3), d.receivedAt),
+    mkStep("m5", 5, "LOGISTICS_COSTS", later(4), d.costsEnteredAt, d.completionNotes),
+    mkStep("m6", 6, "CASHIER_CLOSE", later(5), d.closedAt, d.closeNotes),
   ];
 }
 

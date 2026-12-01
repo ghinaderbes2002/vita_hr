@@ -30,7 +30,9 @@ import { RequestStatusBadge } from "@/components/features/requests/request-statu
 import { RequestActionDialog } from "@/components/features/requests/request-action-dialog";
 import { MaintenanceStatusBadge } from "@/components/features/maintenance-requests/maintenance-status-badge";
 import { LogisticsDialog } from "@/components/features/maintenance-requests/logistics-dialog";
-import { MaintenancePayoutSteps, useMaintenancePayoutAccess } from "@/components/features/maintenance-requests/maintenance-payout-steps";
+import {
+  PayoutStepDialog, PayoutStepIcon, payoutStepLabel, usePayoutQueue, usePayoutStepOf, type PayoutStep,
+} from "@/components/features/maintenance-requests/maintenance-payout-steps";
 import {
   useAllMaintenanceRequests,
   useManagerApproveMaintenanceRequest,
@@ -71,9 +73,11 @@ export default function PendingManagerPage() {
 
   const { hasPermission, isAdmin, hasRole } = usePermissions();
   const isCeo = hasRole("CEO" as any);
-  const payout = useMaintenancePayoutAccess();
-  // The main cashier has no approvals of their own, so they land on their tab.
-  const canApproveAny = isAdmin() || hasPermission(PERMISSIONS.REQUESTS.MANAGER_APPROVE) || hasPermission(PERMISSIONS.REQUESTS.HR_APPROVE);
+  // Maintenance after the approvals (payout, receipt, costs, close) waits on
+  // the cashier or logistics; those rows join this same list.
+  const payoutQueue = usePayoutQueue();
+  const payoutStepOf = usePayoutStepOf();
+  const [payoutAction, setPayoutAction] = useState<{ step: PayoutStep; req: MaintenanceRequest } | null>(null);
   const canManagerApprove = isAdmin() || hasPermission("maintenance:manager-approve" as any);
   const canLogistics = isAdmin() || hasPermission(PERMISSIONS.REQUESTS.LO_APPROVE);
   const canExecutiveApprove = isAdmin() || hasPermission(PERMISSIONS.REQUESTS.CEO_APPROVE);
@@ -95,7 +99,10 @@ export default function PendingManagerPage() {
   const empMap = new Map(
     (Array.isArray(allEmployeesData) ? allEmployeesData : []).map((e: any) => [e.id, e])
   );
-  const genericRequests = requests;
+  const genericRequests: Request[] = [
+    ...requests,
+    ...(payoutQueue.items.filter((m) => !requests.some((r) => r.id === m.id)) as unknown as Request[]),
+  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   const maintenancePendingItems = requests.filter((r) => (r as any).type === "MAINTENANCE") as any[];
 
   const handleApproveConfirm = async (notes: string) => {
@@ -241,10 +248,9 @@ export default function PendingManagerPage() {
         description={t("requests.pendingManagerDescription") || "الطلبات التي تنتظر موافقتك"}
       />
 
-      <Tabs defaultValue={!canApproveAny && payout.any ? "maintenance-payout" : "admin"} className="space-y-4">
-        <TabsList className="h-auto flex-wrap">
+      <Tabs defaultValue="admin" className="space-y-4">
+        <TabsList>
           <TabsTrigger value="admin">{t("requests.tabs.adminRequests")}</TabsTrigger>
-          {payout.any && <TabsTrigger value="maintenance-payout">صرف وإنجاز الصيانة</TabsTrigger>}
           {(isCeo || isAdmin()) && (
             <TabsTrigger value="ceo-approved">الطلبات المعتمدة</TabsTrigger>
           )}
@@ -308,6 +314,15 @@ export default function PendingManagerPage() {
                             </DropdownMenuItem>
                             {(req as any).type === "MAINTENANCE" ? (
                               <>
+                                {(() => {
+                                  const step = payoutStepOf(req as any);
+                                  return step ? (
+                                    <DropdownMenuItem onClick={() => setPayoutAction({ step, req: req as any })}>
+                                      <PayoutStepIcon step={step} className="h-4 w-4 ml-2 text-green-600" />
+                                      {payoutStepLabel(step)}
+                                    </DropdownMenuItem>
+                                  ) : null;
+                                })()}
                                 {(req as any).status === "PENDING_MANAGER" && canLogistics ? (
                                   <DropdownMenuItem onClick={() => { setLogisticsRequestId(req.id); setLogisticsDialogOpen(true); }}>
                                     <Settings className="h-4 w-4 ml-2 text-blue-600" />
@@ -379,13 +394,6 @@ export default function PendingManagerPage() {
           </div>
         </TabsContent>
 
-        {/* ── Maintenance after the approvals: payout, receipt, costs, close ── */}
-        {payout.any && (
-          <TabsContent value="maintenance-payout">
-            <MaintenancePayoutSteps />
-          </TabsContent>
-        )}
-
         {/* ── CEO Approved requests tab ── */}
         {(isCeo || isAdmin()) && (
           <TabsContent value="ceo-approved">
@@ -446,6 +454,12 @@ export default function PendingManagerPage() {
         )}
 
       </Tabs>
+
+      <PayoutStepDialog
+        step={payoutAction?.step ?? null}
+        request={payoutAction?.req ?? null}
+        onClose={() => setPayoutAction(null)}
+      />
 
       {/* Generic request dialogs */}
       <RequestActionDialog

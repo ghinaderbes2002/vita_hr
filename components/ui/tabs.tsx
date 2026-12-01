@@ -2,16 +2,22 @@
 
 import * as React from "react"
 import * as TabsPrimitive from "@radix-ui/react-tabs"
+import { useLocale } from "next-intl"
 
 import { cn } from "@/lib/utils"
 
 function Tabs({
   className,
+  dir,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.Root>) {
+  // Radix sets dir="ltr" on the root unless told otherwise, which laid every
+  // tab bar out left-to-right on the Arabic pages. Follow the locale instead.
+  const locale = useLocale()
   return (
     <TabsPrimitive.Root
       data-slot="tabs"
+      dir={dir ?? (locale === "ar" ? "rtl" : "ltr")}
       className={cn("flex flex-col gap-2", className)}
       {...props}
     />

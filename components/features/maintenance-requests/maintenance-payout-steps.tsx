@@ -1,29 +1,22 @@
 "use client";
 
-// صرف وإنجاز الصيانة — a tab on «بانتظار موافقتك»: the four steps after the approvals:
-//   4. PENDING_CASHBOX  → the main cashier pays out            (requests:cashbox-disburse)
-//   5. PENDING_RECEIPT  → logistics confirms the money arrived (requests:lo-approve)
-//   6. IN_PROGRESS      → logistics enters both costs → DONE   (requests:lo-approve)
-//   7. DONE             → the cashier closes with an attachment → COMPLETED
-// Each side sees only its own two tabs.
+// The four maintenance steps after the approvals. They show up inside
+// «بانتظار موافقتك ← طلبات إدارية» like any request waiting on the viewer:
+//   PENDING_CASHBOX  → the main cashier pays out            (requests:cashbox-disburse)
+//   PENDING_RECEIPT  → logistics confirms the money arrived (requests:lo-approve)
+//   IN_PROGRESS      → logistics enters both costs → DONE   (requests:lo-approve)
+//   DONE             → the cashier closes with an attachment → COMPLETED
 
 import { useRef, useState } from "react";
-import { Banknote, CheckCircle2, Eye, FileCheck2, Loader2, Paperclip, Receipt, X } from "lucide-react";
-import { format } from "date-fns";
-import { ar } from "date-fns/locale";
+import { Banknote, CheckCircle2, FileCheck2, Loader2, Paperclip, Receipt, X, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { MaintenanceStatusBadge } from "@/components/features/maintenance-requests/maintenance-status-badge";
 import { usePermissions } from "@/lib/hooks/use-permissions";
 import { useMyEmployee } from "@/lib/hooks/use-employees";
 import {
@@ -32,20 +25,16 @@ import {
 } from "@/lib/hooks/use-maintenance-requests";
 import { PERMISSIONS } from "@/lib/permissions/catalog";
 import { documentsApi } from "@/lib/api/documents";
-import { assetUrl } from "@/lib/utils";
 import type { MaintenanceRequest, MaintenanceStatus } from "@/lib/api/maintenance-requests";
 
-type TabKey = "disburse" | "close" | "receipt" | "costs";
+export type PayoutStep = "disburse" | "receipt" | "costs" | "close";
 
-const TABS: Record<TabKey, { label: string; status: MaintenanceStatus }> = {
-  disburse: { label: "بانتظار الصرف", status: "PENDING_CASHBOX" },
-  close: { label: "منجزة — بانتظار الإقفال", status: "DONE" },
-  receipt: { label: "بانتظار استلام المبلغ", status: "PENDING_RECEIPT" },
-  costs: { label: "قيد التنفيذ", status: "IN_PROGRESS" },
-};
-
-const WORK_LOCATIONS: Record<string, string> = {
-  SHAHBA: "شركة(الشهباء)", CENTER: "المركز", NEW_ALEPPO: "شركة(حلب الجديدة)",
+/** Which step a maintenance request is waiting on, and whose it is. */
+const STEPS: Record<PayoutStep, { status: MaintenanceStatus; label: string; icon: LucideIcon; who: "cashier" | "logistics" }> = {
+  disburse: { status: "PENDING_CASHBOX", label: "صرف المبلغ", icon: Banknote, who: "cashier" },
+  receipt: { status: "PENDING_RECEIPT", label: "استلمت المبلغ", icon: CheckCircle2, who: "logistics" },
+  costs: { status: "IN_PROGRESS", label: "إدخال الكلفة", icon: Receipt, who: "logistics" },
+  close: { status: "DONE", label: "إقفال بمرفق", icon: FileCheck2, who: "cashier" },
 };
 
 const num = (v: unknown): number | null => {
@@ -58,50 +47,15 @@ const money = (v: unknown) => {
   return n === null ? "—" : `${n.toLocaleString("en-US")} $`;
 };
 const estimateOf = (r: MaintenanceRequest) => r.details?.estimatedCost ?? r.details?.amount ?? null;
-const dateOf = (iso?: string | null) => (iso ? format(new Date(iso), "d MMM yyyy، p", { locale: ar }) : "");
 const personOf = (p?: { firstNameAr?: string; lastNameAr?: string } | null) =>
   p ? `${p.firstNameAr ?? ""} ${p.lastNameAr ?? ""}`.trim() : "—";
 
-/** Who sees the tab at all: the main cashier or the logistics officer. */
-export function useMaintenancePayoutAccess() {
+function usePayoutAccess() {
   const { hasPermission, isAdmin } = usePermissions();
-  const isCashier = isAdmin() || hasPermission(PERMISSIONS.REQUESTS.CASHBOX_DISBURSE);
-  const isLogistics = isAdmin() || hasPermission(PERMISSIONS.REQUESTS.LO_APPROVE);
-  return { isCashier, isLogistics, any: isCashier || isLogistics };
-}
-
-export function MaintenancePayoutSteps() {
-  const { isCashier, isLogistics } = useMaintenancePayoutAccess();
-  const tabs: TabKey[] = [
-    ...(isCashier ? (["disburse", "close"] as TabKey[]) : []),
-    ...(isLogistics ? (["receipt", "costs"] as TabKey[]) : []),
-  ];
-  const [tab, setTab] = useState<TabKey>(tabs[0] ?? "disburse");
-  const [details, setDetails] = useState<MaintenanceRequest | null>(null);
-
-  return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        ما بعد الموافقات: صرف المبلغ، تأكيد استلامه، إدخال الكلفة، ثم الإقفال بمرفق.
-      </p>
-      <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)} className="space-y-4">
-        <TabsList className="h-auto flex-wrap">
-          {tabs.map((k) => (
-            <TabsTrigger key={k} value={k} className="gap-1.5">
-              {TABS[k].label}
-              <TabCount status={TABS[k].status} />
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {tabs.map((k) => (
-          <TabsContent key={k} value={k} className="rounded-md border">
-            <StepTable tab={k} active={tab === k} onView={setDetails} />
-          </TabsContent>
-        ))}
-      </Tabs>
-      <DetailsDialog request={details} onClose={() => setDetails(null)} />
-    </div>
-  );
+  return {
+    cashier: isAdmin() || hasPermission(PERMISSIONS.REQUESTS.CASHBOX_DISBURSE),
+    logistics: isAdmin() || hasPermission(PERMISSIONS.REQUESTS.LO_APPROVE),
+  };
 }
 
 const listOf = (d: unknown): MaintenanceRequest[] => {
@@ -110,91 +64,58 @@ const listOf = (d: unknown): MaintenanceRequest[] => {
   return x?.data?.items ?? x?.items ?? [];
 };
 
-function TabCount({ status }: { status: MaintenanceStatus }) {
-  const { data } = useAllMaintenanceRequests({ status, limit: 100 });
-  const n = listOf(data).length;
-  return n > 0 ? <Badge className="h-5 min-w-5 justify-center rounded-full px-1.5 text-[11px]">{n}</Badge> : null;
+/**
+ * The maintenance requests sitting at a step the viewer acts on — merged into
+ * the pending list, since the approvals endpoint doesn't return these steps.
+ */
+export function usePayoutQueue(): { items: MaintenanceRequest[]; isLoading: boolean } {
+  const access = usePayoutAccess();
+  const q = (step: PayoutStep) =>
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    useAllMaintenanceRequests({ status: STEPS[step].status, limit: 100 }, { enabled: access[STEPS[step].who] });
+  const disburse = q("disburse");
+  const receipt = q("receipt");
+  const costs = q("costs");
+  const close = q("close");
+  const parts = [
+    access.cashier ? listOf(disburse.data) : [],
+    access.logistics ? listOf(receipt.data) : [],
+    access.logistics ? listOf(costs.data) : [],
+    access.cashier ? listOf(close.data) : [],
+  ];
+  return {
+    items: parts.flat(),
+    isLoading: [disburse, receipt, costs, close].some((x) => x.isLoading && x.fetchStatus !== "idle"),
+  };
 }
 
-function StepTable({ tab, active, onView }: { tab: TabKey; active: boolean; onView: (r: MaintenanceRequest) => void }) {
-  const { data, isLoading } = useAllMaintenanceRequests({ status: TABS[tab].status, limit: 100 }, { enabled: active });
-  const rows = listOf(data);
-  const [acting, setActing] = useState<MaintenanceRequest | null>(null);
-  const showCosts = tab === "close";
+/** The step this request waits on, if the viewer is the one to take it. */
+export function usePayoutStepOf() {
+  const access = usePayoutAccess();
+  return (r: { type?: string; status?: string }): PayoutStep | null => {
+    if (r.type && r.type !== "MAINTENANCE") return null;
+    const step = (Object.keys(STEPS) as PayoutStep[]).find((k) => STEPS[k].status === r.status);
+    return step && access[STEPS[step].who] ? step : null;
+  };
+}
 
+export const payoutStepLabel = (step: PayoutStep) => STEPS[step].label;
+export const PayoutStepIcon = ({ step, className }: { step: PayoutStep; className?: string }) => {
+  const Icon = STEPS[step].icon;
+  return <Icon className={className} />;
+};
+
+/** Opens the dialog for `step` on `request`; null closes it. */
+export function PayoutStepDialog({
+  step, request, onClose,
+}: { step: PayoutStep | null; request: MaintenanceRequest | null; onClose: () => void }) {
   return (
     <>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>رقم الطلب</TableHead>
-            <TableHead>مقدّم الطلب</TableHead>
-            <TableHead>نوع الأصل</TableHead>
-            <TableHead>الموقع</TableHead>
-            <TableHead>الكلفة التقديرية</TableHead>
-            {showCosts && <TableHead>الكلفة الحقيقية</TableHead>}
-            {showCosts && <TableHead>كلفة الإنجاز</TableHead>}
-            <TableHead>آخر تحديث</TableHead>
-            <TableHead className="w-0" />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {isLoading ? (
-            Array.from({ length: 3 }).map((_, i) => (
-              <TableRow key={i}>
-                {Array.from({ length: showCosts ? 9 : 7 }).map((__, j) => (
-                  <TableCell key={j}><Skeleton className="h-4 w-20" /></TableCell>
-                ))}
-              </TableRow>
-            ))
-          ) : rows.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={showCosts ? 9 : 7} className="h-24 text-center text-muted-foreground">
-                لا توجد طلبات في هذه المرحلة
-              </TableCell>
-            </TableRow>
-          ) : rows.map((r) => (
-            <TableRow key={r.id}>
-              <TableCell className="font-mono text-xs">{r.requestNumber ?? "—"}</TableCell>
-              <TableCell className="font-medium">{personOf(r.employee)}</TableCell>
-              <TableCell>{r.details?.assetType || "—"}</TableCell>
-              <TableCell>{r.details?.workLocation ? WORK_LOCATIONS[r.details.workLocation] ?? r.details.workLocation : "—"}</TableCell>
-              <TableCell className="tabular-nums">{money(estimateOf(r))}</TableCell>
-              {showCosts && <TableCell className="tabular-nums">{money(r.details?.actualCost)}</TableCell>}
-              {showCosts && <TableCell className="tabular-nums">{money(r.details?.completionCost)}</TableCell>}
-              <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{dateOf(r.updatedAt)}</TableCell>
-              <TableCell>
-                <div className="flex items-center gap-1">
-                  <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="عرض" onClick={() => onView(r)}>
-                    <Eye className="h-4 w-4" />
-                  </Button>
-                  <StepButton tab={tab} onClick={() => setActing(r)} />
-                </div>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {tab === "disburse" && <DisburseDialog request={acting} onClose={() => setActing(null)} />}
-      {tab === "receipt" && <ReceiptDialog request={acting} onClose={() => setActing(null)} />}
-      {tab === "costs" && <CostsDialog request={acting} onClose={() => setActing(null)} />}
-      {tab === "close" && <CloseDialog request={acting} onClose={() => setActing(null)} />}
+      <DisburseDialog request={step === "disburse" ? request : null} onClose={onClose} />
+      <ReceiptDialog request={step === "receipt" ? request : null} onClose={onClose} />
+      <CostsDialog request={step === "costs" ? request : null} onClose={onClose} />
+      <CloseDialog request={step === "close" ? request : null} onClose={onClose} />
     </>
-  );
-}
-
-function StepButton({ tab, onClick }: { tab: TabKey; onClick: () => void }) {
-  const cfg = {
-    disburse: { icon: Banknote, label: "صرف" },
-    receipt: { icon: CheckCircle2, label: "استلمت المبلغ" },
-    costs: { icon: Receipt, label: "إدخال الكلفة" },
-    close: { icon: FileCheck2, label: "إقفال" },
-  }[tab];
-  const Icon = cfg.icon;
-  return (
-    <Button size="sm" className="h-8 gap-1.5 whitespace-nowrap" onClick={onClick}>
-      <Icon className="h-4 w-4" /> {cfg.label}
-    </Button>
   );
 }
 
@@ -406,59 +327,6 @@ function CloseDialog({ request, onClose }: { request: MaintenanceRequest | null;
             إقفال الطلب
           </Button>
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function DetailsDialog({ request: r, onClose }: { request: MaintenanceRequest | null; onClose: () => void }) {
-  const d = r?.details;
-  const stamps: [string, string | null | undefined, string | null | undefined][] = r ? [
-    ["الصرف", d?.disbursedAt, d?.disburseNotes],
-    ["استلام المبلغ", d?.receivedAt, null],
-    ["إدخال الكلفة", d?.costsEnteredAt, d?.completionNotes],
-    ["الإقفال", d?.closedAt, d?.closeNotes],
-  ] : [];
-  return (
-    <Dialog open={!!r} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg" dir="rtl">
-        <DialogHeader>
-          <DialogTitle>طلب صيانة {r?.requestNumber ?? ""}</DialogTitle>
-        </DialogHeader>
-        {r && (
-          <div className="space-y-4 text-sm">
-            <div className="grid grid-cols-2 gap-3">
-              <div><p className="text-muted-foreground">مقدّم الطلب</p><p className="font-medium">{personOf(r.employee)}</p></div>
-              <div><p className="text-muted-foreground">الحالة</p><MaintenanceStatusBadge status={r.status} /></div>
-              <div><p className="text-muted-foreground">نوع الأصل</p><p className="font-medium">{d?.assetType || "—"}</p></div>
-              <div><p className="text-muted-foreground">المكلَّف</p><p className="font-medium">{personOf(r.targetEmployee)}</p></div>
-            </div>
-            <div>
-              <p className="text-muted-foreground">وصف العطل</p>
-              <p className="mt-0.5 whitespace-pre-wrap">{d?.faultDescription || "—"}</p>
-            </div>
-            <div className="grid grid-cols-3 gap-2 rounded-md border p-2 text-center">
-              <div><p className="text-xs text-muted-foreground">الكلفة التقديرية</p><p className="font-semibold tabular-nums">{money(estimateOf(r))}</p></div>
-              <div><p className="text-xs text-muted-foreground">الكلفة الحقيقية</p><p className="font-semibold tabular-nums">{money(d?.actualCost)}</p></div>
-              <div><p className="text-xs text-muted-foreground">كلفة الإنجاز</p><p className="font-semibold tabular-nums">{money(d?.completionCost)}</p></div>
-            </div>
-            <ul className="space-y-1.5">
-              {stamps.filter(([, at]) => !!at).map(([label, at, note]) => (
-                <li key={label} className="flex flex-wrap gap-x-2">
-                  <span className="font-medium">{label}:</span>
-                  <span className="text-muted-foreground">{dateOf(at)}</span>
-                  {note && <span className="text-muted-foreground">— {note}</span>}
-                </li>
-              ))}
-            </ul>
-            {d?.cashboxAttachmentUrl && (
-              <a href={assetUrl(d.cashboxAttachmentUrl)} target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-primary hover:underline">
-                <Paperclip className="h-4 w-4" /> مرفق الإقفال
-              </a>
-            )}
-          </div>
-        )}
       </DialogContent>
     </Dialog>
   );
