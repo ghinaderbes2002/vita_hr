@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { AlertTriangle, Pencil, Plus, Warehouse as WarehouseIcon } from "lucide-react";
+import { AlertTriangle, Pencil, Plus, Trash2, Warehouse as WarehouseIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,6 +18,7 @@ import { useWarehouses } from "@/lib/hooks/use-warehouse";
 import { useEmployeesBasicList } from "@/lib/hooks/use-employees";
 import { Warehouse } from "@/lib/api/warehouse";
 import { WarehouseDialog } from "@/components/features/warehouse/warehouse-dialog";
+import { WarehouseDeleteDialog } from "@/components/features/warehouse/warehouse-delete-dialog";
 
 export default function WarehousesPage() {
   return (
@@ -31,6 +32,7 @@ function WarehousesContent() {
   const t = useTranslations();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selected, setSelected] = useState<Warehouse | null>(null);
+  const [toDelete, setToDelete] = useState<Warehouse | null>(null);
 
   const { data: warehouses = [], isLoading } = useWarehouses();
   const { data: employees = [] } = useEmployeesBasicList();
@@ -76,7 +78,7 @@ function WarehousesContent() {
               <TableHead>{t("warehouse.warehouses.fields.location")}</TableHead>
               <TableHead>{t("warehouse.warehouses.fields.manager")}</TableHead>
               <TableHead>{t("common.status")}</TableHead>
-              <TableHead className="w-[70px]">{t("common.actions")}</TableHead>
+              <TableHead className="w-[90px]">{t("common.actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -119,6 +121,7 @@ function WarehousesContent() {
                     </Badge>
                   </TableCell>
                   <TableCell>
+                    <div className="flex items-center gap-1">
                     <ActionGuard permission={PERMISSIONS.WAREHOUSE_WAREHOUSES.UPDATE}>
                       <Button
                         variant="ghost"
@@ -130,6 +133,18 @@ function WarehousesContent() {
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
                     </ActionGuard>
+                    <ActionGuard permission={PERMISSIONS.WAREHOUSE_WAREHOUSES.DELETE}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-destructive hover:text-destructive"
+                        aria-label={t("common.delete")}
+                        onClick={() => setToDelete(w)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </ActionGuard>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))
@@ -139,6 +154,7 @@ function WarehousesContent() {
       </div>
 
       <WarehouseDialog open={dialogOpen} onOpenChange={setDialogOpen} warehouse={selected ?? undefined} />
+      <WarehouseDeleteDialog warehouse={toDelete} onClose={() => setToDelete(null)} />
     </div>
   );
 }

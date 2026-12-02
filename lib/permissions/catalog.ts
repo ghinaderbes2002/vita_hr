@@ -430,6 +430,8 @@ export const PERMISSIONS = {
     READ:   "warehouse.warehouses.read",
     CREATE: "warehouse.warehouses.create",
     UPDATE: "warehouse.warehouses.update",
+    /** Delete an empty warehouse, and its deletion preview. */
+    DELETE: "warehouse.warehouses.delete",
   },
   /** الأصناف والتصنيفات تشترك بنفس الصلاحيات، وحذف الصنف يتبع UPDATE. */
   WAREHOUSE_ITEMS: {

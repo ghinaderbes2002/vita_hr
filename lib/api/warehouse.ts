@@ -21,7 +21,8 @@ export interface Warehouse {
 }
 
 export interface CreateWarehouseDto {
-  code: string;
+  /** Left out (or blank) on create → the server assigns VTX-WH-000001, …. */
+  code?: string;
   name: string;
   type?: WarehouseType;
   location?: string;
@@ -30,6 +31,15 @@ export interface CreateWarehouseDto {
 
 export interface UpdateWarehouseDto extends Partial<CreateWarehouseDto> {
   isActive?: boolean;
+}
+
+/** GET /warehouse/warehouses/:id/deletion-preview. `attached` maps a label to a row count. */
+export interface WarehouseDeletionPreview {
+  id: string;
+  code: string;
+  name: string;
+  canDelete: boolean;
+  attached: Record<string, number>;
 }
 
 export interface WarehouseUnit {
@@ -197,6 +207,17 @@ export const warehouseApi = {
 
   updateWarehouse: async (id: string, dto: Clearable<UpdateWarehouseDto>): Promise<Warehouse> => {
     const { data } = await apiClient.put(`/warehouse/warehouses/${id}`, dto);
+    return unwrap(data);
+  },
+
+  getWarehouseDeletionPreview: async (id: string): Promise<WarehouseDeletionPreview> => {
+    const { data } = await apiClient.get(`/warehouse/warehouses/${id}/deletion-preview`);
+    return unwrap(data);
+  },
+
+  /** Only an empty warehouse; otherwise 400 WAREHOUSE_NOT_EMPTY. */
+  deleteWarehouse: async (id: string): Promise<{ deleted: boolean; id: string }> => {
+    const { data } = await apiClient.delete(`/warehouse/warehouses/${id}`);
     return unwrap(data);
   },
 

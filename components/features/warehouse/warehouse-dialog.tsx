@@ -49,7 +49,8 @@ export function WarehouseDialog({ open, onOpenChange, warehouse }: WarehouseDial
   );
 
   const formSchema = z.object({
-    code: z.string().trim().min(1, t("warehouse.validation.required")),
+    // Blank on create → the server numbers it (VTX-WH-…). An existing code stays required.
+    code: isEdit ? z.string().trim().min(1, t("warehouse.validation.required")) : z.string().trim(),
     name: z.string().trim().min(1, t("warehouse.validation.required")),
     type: z.enum(["MAIN", "QUARANTINE", "OTHER"]),
     location: z.string(),
@@ -116,8 +117,9 @@ export function WarehouseDialog({ open, onOpenChange, warehouse }: WarehouseDial
                   <FormItem>
                     <FormLabel>{t("warehouse.warehouses.fields.code")}</FormLabel>
                     <FormControl>
-                      <Input {...field} dir="ltr" />
+                      <Input {...field} dir="ltr" placeholder={isEdit ? undefined : "VTX-WH-…"} />
                     </FormControl>
+                    {!isEdit && <FormDescription>اتركه فارغاً ليُولَّد تلقائياً.</FormDescription>}
                     <FormMessage />
                   </FormItem>
                 )}

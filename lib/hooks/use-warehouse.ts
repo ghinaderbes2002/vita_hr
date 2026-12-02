@@ -67,6 +67,29 @@ export function useUpdateWarehouse() {
   });
 }
 
+export function useWarehouseDeletionPreview(id: string | null) {
+  return useQuery({
+    queryKey: ["warehouse-warehouses", "deletion-preview", id],
+    queryFn: () => warehouseApi.getWarehouseDeletionPreview(id!),
+    enabled: !!id,
+    // What a warehouse holds changes with every movement; always ask again.
+    staleTime: 0,
+  });
+}
+
+export function useDeleteWarehouse() {
+  const qc = useQueryClient();
+  const { onError } = useWarehouseToasts();
+  return useMutation({
+    mutationFn: (id: string) => warehouseApi.deleteWarehouse(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["warehouse-warehouses"] });
+      toast.success("تم حذف المستودع");
+    },
+    onError,
+  });
+}
+
 // ── Units ──
 export function useWarehouseUnits() {
   return useQuery({

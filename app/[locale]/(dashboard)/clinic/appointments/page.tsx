@@ -74,22 +74,25 @@ function daysInMonth(year: number, month: number) {
   return new Date(year, month + 1, 0).getDate();
 }
 
-// Clinic working hours, local time. A booking must start and end inside them.
+// Clinic working hours, local time — the same 09:00–17:00 the server checks
+// (changed from 10:00–18:00 on 15 Nov). A booking must start and end inside them.
+// The board still draws to 18:00, so bookings made before the change stay on it.
 const WORK_START = "09:00";
-const WORK_END = "18:00";
+const WORK_END = "17:00";
+/** An open-ended booking reserves 15 minutes, so it must start by 16:45. */
+const OPEN_ENDED_LAST_START = "16:45";
 /**
  * Why a slot can't be booked, or null when it can. "HH:mm" strings compare
- * correctly as text. An open-ended booking reserves 15 minutes, so it must
- * start by 17:45.
+ * correctly as text.
  */
 function workHoursError(start: string, end: string, openEnded: boolean): string | null {
   if (!start) return null;
   if (start < WORK_START || start >= WORK_END)
-    return "وقت البداية خارج ساعات الدوام (9:00 صباحاً – 6:00 مساءً) — تأكد من AM/PM";
-  if (openEnded) return start > "17:45" ? "الموعد المفتوح يجب أن يبدأ قبل 5:45 مساءً" : null;
+    return "وقت البداية خارج ساعات الدوام (9:00 صباحاً – 5:00 مساءً) — تأكد من AM/PM";
+  if (openEnded) return start > OPEN_ENDED_LAST_START ? "الموعد المفتوح يحجز 15 دقيقة، فيجب أن يبدأ بين 9:00 صباحاً و4:45 مساءً" : null;
   if (!end) return null;
   if (end <= start) return "وقت النهاية يجب أن يكون بعد وقت البداية";
-  if (end > WORK_END) return "وقت النهاية بعد نهاية الدوام (6:00 مساءً)";
+  if (end > WORK_END) return "وقت النهاية بعد نهاية الدوام (5:00 مساءً)";
   return null;
 }
 
