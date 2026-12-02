@@ -1,5 +1,6 @@
 "use client";
 
+import { isLogisticsDepartment } from "@/lib/utils/departments";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -39,7 +40,13 @@ export function WarehouseDialog({ open, onOpenChange, warehouse }: WarehouseDial
 
   const createWarehouse = useCreateWarehouse();
   const updateWarehouse = useUpdateWarehouse();
-  const { data: employees = [] } = useEmployeesBasicList();
+  const { data: allEmployees = [] } = useEmployeesBasicList();
+  // A warehouse keeper comes from the logistics department (active staff only);
+  // a keeper already set on an older warehouse stays listed so it still shows.
+  const employees = allEmployees.filter((e) =>
+    (isLogisticsDepartment(e.department) && (!e.employmentStatus || e.employmentStatus === "ACTIVE"))
+    || e.id === warehouse?.managerEmployeeId,
+  );
 
   const formSchema = z.object({
     code: z.string().trim().min(1, t("warehouse.validation.required")),

@@ -2,7 +2,7 @@
 
 import { useState, useMemo, type ReactNode } from "react";
 import { formatClockTime } from "@/lib/utils/date";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, Plus, X, Loader2, UserRound, Search, Pencil, Users, ListOrdered } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -111,11 +111,9 @@ function editFormOf(a: Appointment) {
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 // ?date=YYYY-MM-DD&appointmentId=… — a notification's link: open that day and
-// the appointment. Read once on arrival; window.location avoids a Suspense
-// boundary for useSearchParams.
-const readLinkedAppointment = (): { date: string; id: string } => {
-  if (typeof window === "undefined") return { date: "", id: "" };
-  const p = new URLSearchParams(window.location.search);
+// the appointment. Read through useSearchParams: on an in-app navigation
+// window.location still holds the previous page's address at first render.
+const linkedAppointmentOf = (p: URLSearchParams | { get: (k: string) => string | null }): { date: string; id: string } => {
   const date = p.get("date") ?? "";
   return { date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "", id: p.get("appointmentId") ?? "" };
 };
@@ -203,11 +201,26 @@ export default function AppointmentsPage() {
     const e = staffList.find((x: any) => x.userId === id || x.id === id);
     return e ? `${e.firstNameAr} ${e.lastNameAr}`.trim() : null;
   };
-  const [linked] = useState(readLinkedAppointment);
+  const searchParams = useSearchParams();
+  const linked = linkedAppointmentOf(searchParams);
   const linkedDay = linked.date ? new Date(linked.date + "T00:00:00") : today;
   const [viewYear, setViewYear] = useState(linkedDay.getFullYear());
   const [viewMonth, setViewMonth] = useState(linkedDay.getMonth());
   const [selectedDate, setSelectedDate] = useState<string>(linked.date || toISO(today));
+  // A new link (another notification clicked while here, or the address
+  // settling after navigation) moves the board to its day and reopens the hunt.
+  const linkKey = `${linked.date}|${linked.id}`;
+  const [appliedLinkKey, setAppliedLinkKey] = useState(linkKey);
+  const [linkedDone, setLinkedDone] = useState(!linked.id);
+  if (appliedLinkKey !== linkKey) {
+    setAppliedLinkKey(linkKey);
+    if (linked.date) {
+      setSelectedDate(linked.date);
+      setViewYear(linkedDay.getFullYear());
+      setViewMonth(linkedDay.getMonth());
+    }
+    setLinkedDone(!linked.id);
+  }
   const [statusFilter, setStatusFilter] = useState<AppointmentStatus | "ALL">("ALL");
   const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
   const [viewFilter, setViewFilter] = useState<"ALL" | "PATIENTS" | InternalMeetingType>("ALL");
@@ -258,12 +271,28 @@ export default function AppointmentsPage() {
   // Only sent for an unregistered patient — a registered one has their number on file.
   const [walkInContact, setWalkInContact] = useState("");
   // Booking for a waiting-list entry, opened from the waiting list as
-  // ?waitingListEntryId=… . The server links the entry only when this is sent.
-  // Read once on arrival; window.location avoids a Suspense boundary for useSearchParams.
-  const [waitingEntryId, setWaitingEntryId] = useState(() =>
-    typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("waitingListEntryId") ?? "",
-  );
-  const { data: waitingEntry } = useWaitingListEntry(waitingEntryId);
+  // ?waitingListEntryId=…&wlName=…&wlContact=…&wlType=… . The server links the
+  // entry only when waitingListEntryId is sent with the booking.
+  // Read through useSearchParams: on an in-app navigation window.location still
+  // holds the previous page's address when this page first renders, so the
+  // entry was never seen and the form never opened.
+  const urlEntryId = searchParams.get("waitingListEntryId") ?? "";
+  // Closing the form drops the link for good, even before the address catches up.
+  const [dismissedEntryId, setDismissedEntryId] = useState("");
+  const waitingEntryId = urlEntryId && urlEntryId !== dismissedEntryId ? urlEntryId : "";
+  const { data: fetchedWaitingEntry } = useWaitingListEntry(waitingEntryId);
+  // What the waiting list passed in the address (name, number, service): the
+  // form fills from it straight away; the fetched entry, when it lands, wins.
+  const urlName = searchParams.get("wlName");
+  const waitingFromUrl = urlEntryId && urlName
+    ? {
+        id: urlEntryId,
+        patientName: urlName,
+        contactNumber: searchParams.get("wlContact") ?? "",
+        appointmentType: (searchParams.get("wlType") as AppointmentType | null) ?? null,
+      }
+    : null;
+  const waitingEntry = fetchedWaitingEntry ?? (waitingFromUrl?.id === waitingEntryId ? waitingFromUrl : undefined);
   const [newForm, setNewForm] = useState({
     patientId: "",
     appointmentType: "ASSESSMENT" as AppointmentType,
@@ -290,10 +319,10 @@ export default function AppointmentsPage() {
   }
   // Dropping the link also drops it from the address, so a reload doesn't bring it back.
   const clearWaitingEntry = () => {
-    setWaitingEntryId("");
+    setDismissedEntryId(waitingEntryId);
     const url = new URL(window.location.href);
     if (url.searchParams.has("waitingListEntryId")) {
-      url.searchParams.delete("waitingListEntryId");
+      ["waitingListEntryId", "wlName", "wlContact", "wlType"].forEach((k) => url.searchParams.delete(k));
       window.history.replaceState(null, "", url.toString());
     }
   };
@@ -337,7 +366,6 @@ export default function AppointmentsPage() {
 
   // Opens the linked appointment once its day has loaded (adjusting state
   // during render rather than in an effect). Not found → the day stays shown.
-  const [linkedDone, setLinkedDone] = useState(!linked.id);
   if (!linkedDone && dayData && selectedDate === (linked.date || selectedDate)) {
     setLinkedDone(true);
     const hit = dayAppointments.find((a: Appointment) => a.id === linked.id);

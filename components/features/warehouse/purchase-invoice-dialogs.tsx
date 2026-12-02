@@ -22,6 +22,7 @@ import { usePermissions } from "@/lib/hooks/use-permissions";
 import { apiErrorCode, apiErrorMessage } from "@/lib/api/api-errors";
 import { DiscountType } from "@/lib/api/warehouse-operations";
 import { filledLines, LineDraft, LineItemsEditor, newLine } from "./line-items-editor";
+import { SupplierDialog } from "./supplier-dialog";
 import { applyDiscount, discountDto, DiscountFields, PricedLinesTable } from "./pricing";
 import {
   DetailItem, DialogLoading, Field, FrozenWarehouseNotice, OptionSelect, purchaseInvoiceStatusKey, ReasonDialog, refNo,
@@ -53,6 +54,8 @@ function PurchaseInvoiceCreateForm({ onDone }: { onDone: () => void }) {
   const create = useCreatePurchaseInvoice();
 
   const [supplierId, setSupplierId] = useState("");
+  // A supplier missing from the list can be added from the search itself.
+  const [newSupplierName, setNewSupplierName] = useState<string | null>(null);
   const [warehouseId, setWarehouseId] = useState("");
   const [invoiceDate, setInvoiceDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [notes, setNotes] = useState("");
@@ -94,6 +97,14 @@ function PurchaseInvoiceCreateForm({ onDone }: { onDone: () => void }) {
                 searchPlaceholder={t("warehouse.shared.searchSupplier")}
                 emptyText={t("warehouse.shared.noSuppliers")}
                 options={suppliers.filter((s) => s.isActive !== false).map((s) => ({ value: s.id, label: s.name }))}
+                onCreate={(q) => setNewSupplierName(q)}
+                createLabel={(q) => `إضافة مورد «${q}»`}
+              />
+              <SupplierDialog
+                open={newSupplierName !== null}
+                onOpenChange={(o) => { if (!o) setNewSupplierName(null); }}
+                initialName={newSupplierName ?? ""}
+                onCreated={(s) => setSupplierId(s.id)}
               />
             </Field>
             <Field label={t("warehouse.shared.warehouse")} required>

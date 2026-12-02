@@ -1,5 +1,6 @@
 "use client";
 
+import { isLogisticsDepartment } from "@/lib/utils/departments";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { AlertTriangle, ChevronDown, Loader2, Plus } from "lucide-react";
@@ -33,9 +34,7 @@ const positive = (v: string) => {
 
 // ── Box ──────────────────────────────────────────────────────────────────────
 
-/** The logistics department, by its Arabic or English name. */
-const isLogistics = (d?: { nameAr?: string; nameEn?: string } | null) =>
-  !!d && (/لوجست/.test(d.nameAr ?? "") || /logist/i.test(d.nameEn ?? ""));
+const isLogistics = isLogisticsDepartment;
 
 export function CashBoxDialog({
   open, onOpenChange, box,

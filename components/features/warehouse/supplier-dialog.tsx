@@ -23,9 +23,13 @@ interface SupplierDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   supplier?: WarehouseSupplier;
+  /** A new supplier's name to start from — what was typed in a search. */
+  initialName?: string;
+  /** Called with the new supplier after a create, so a caller can select it. */
+  onCreated?: (supplier: WarehouseSupplier) => void;
 }
 
-export function SupplierDialog({ open, onOpenChange, supplier }: SupplierDialogProps) {
+export function SupplierDialog({ open, onOpenChange, supplier, initialName, onCreated }: SupplierDialogProps) {
   const t = useTranslations();
   const isEdit = !!supplier;
 
@@ -49,7 +53,7 @@ export function SupplierDialog({ open, onOpenChange, supplier }: SupplierDialogP
   useEffect(() => {
     if (!open) return;
     form.reset({
-      name: supplier?.name ?? "",
+      name: supplier?.name ?? initialName ?? "",
       phone: supplier?.phone ?? "",
       email: supplier?.email ?? "",
       address: supplier?.address ?? "",
@@ -64,7 +68,8 @@ export function SupplierDialog({ open, onOpenChange, supplier }: SupplierDialogP
       if (isEdit) {
         await updateSupplier.mutateAsync({ id: supplier.id, dto: { ...nullEmpty(rest), isActive } });
       } else {
-        await createSupplier.mutateAsync(omitEmpty(rest));
+        const created = await createSupplier.mutateAsync(omitEmpty(rest));
+        if (created?.id) onCreated?.(created);
       }
       onOpenChange(false);
     } catch {

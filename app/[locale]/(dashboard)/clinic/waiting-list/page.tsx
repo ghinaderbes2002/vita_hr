@@ -67,8 +67,14 @@ export default function WaitingListPage() {
   const [linkFor, setLinkFor] = useState<WaitingListEntry | null>(null);
   // The appointments page opens its booking form prefilled from the entry and
   // sends waitingListEntryId, which is what links the two.
-  const bookFor = (entry: WaitingListEntry) =>
-    router.push(`/${locale}/clinic/appointments?waitingListEntryId=${encodeURIComponent(entry.id)}`);
+  // The name, number and service ride along too, so the form fills at once
+  // instead of waiting on a fetch of the entry.
+  const bookFor = (entry: WaitingListEntry) => {
+    const q = new URLSearchParams({ waitingListEntryId: entry.id, wlName: entry.patientName ?? "" });
+    if (entry.contactNumber) q.set("wlContact", entry.contactNumber);
+    if (entry.appointmentType) q.set("wlType", entry.appointmentType);
+    router.push(`/${locale}/clinic/appointments?${q.toString()}`);
+  };
   const serviceOf = (e: WaitingListEntry) =>
     e.appointmentType ? tAppt(`types.${e.appointmentType}`) : e.serviceType || "—";
   const [page, setPage] = useState(1);

@@ -2,7 +2,7 @@
 
 import { ReactNode, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { AlertTriangle, Check, ChevronsUpDown, Loader2 } from "lucide-react";
+import { AlertTriangle, Check, ChevronsUpDown, Loader2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -184,16 +184,25 @@ interface SearchableOptionSelectProps {
   emptyText?: string;
   className?: string;
   disabled?: boolean;
+  /**
+   * When the search finds nothing, offer to add it: called with what was typed
+   * (the caller opens its create dialog, then selects the new record).
+   */
+  onCreate?: (query: string) => void;
+  /** The add button's text, e.g. (q) => `إضافة مورد «${q}»`. */
+  createLabel?: (query: string) => string;
 }
 
 /** OptionSelect with a search box, for lists too long to scroll — suppliers and the like. */
 export function SearchableOptionSelect({
-  value, onChange, options, placeholder, searchPlaceholder, emptyText, className, disabled,
+  value, onChange, options, placeholder, searchPlaceholder, emptyText, className, disabled, onCreate, createLabel,
 }: SearchableOptionSelectProps) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const selected = options.find((o) => o.value === value);
+  const typed = query.trim();
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQuery(""); }}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -209,9 +218,25 @@ export function SearchableOptionSelect({
       </PopoverTrigger>
       <PopoverContent className="w-(--radix-popover-trigger-width) min-w-56 p-0" align="start">
         <Command>
-          <CommandInput placeholder={searchPlaceholder} />
+          <CommandInput placeholder={searchPlaceholder} value={query} onValueChange={setQuery} />
           <CommandList>
-            <CommandEmpty>{emptyText}</CommandEmpty>
+            <CommandEmpty className={onCreate && typed ? "p-2" : undefined}>
+              {onCreate && typed ? (
+                <div className="space-y-2 text-center">
+                  <p className="text-sm text-muted-foreground">{emptyText}</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="w-full gap-1.5"
+                    onClick={() => { setOpen(false); setQuery(""); onCreate(typed); }}
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span className="truncate">{createLabel ? createLabel(typed) : `إضافة «${typed}»`}</span>
+                  </Button>
+                </div>
+              ) : emptyText}
+            </CommandEmpty>
             <CommandGroup>
               {options.map((o) => (
                 <CommandItem

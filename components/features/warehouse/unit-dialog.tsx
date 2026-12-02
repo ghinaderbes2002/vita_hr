@@ -22,9 +22,11 @@ interface UnitDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   unit?: WarehouseUnit;
+  /** Called with the new unit after a create, so a caller can select it. */
+  onCreated?: (unit: WarehouseUnit) => void;
 }
 
-export function UnitDialog({ open, onOpenChange, unit }: UnitDialogProps) {
+export function UnitDialog({ open, onOpenChange, unit, onCreated }: UnitDialogProps) {
   const t = useTranslations();
   const isEdit = !!unit;
 
@@ -53,7 +55,8 @@ export function UnitDialog({ open, onOpenChange, unit }: UnitDialogProps) {
       if (isEdit) {
         await updateUnit.mutateAsync({ id: unit.id, dto: nullEmpty(data) });
       } else {
-        await createUnit.mutateAsync(omitEmpty(data));
+        const created = await createUnit.mutateAsync(omitEmpty(data));
+        if (created?.id) onCreated?.(created);
       }
       onOpenChange(false);
     } catch {

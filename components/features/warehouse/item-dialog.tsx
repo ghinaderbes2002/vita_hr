@@ -5,7 +5,12 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useLocale, useTranslations } from "next-intl";
-import { Loader2, Plus } from "lucide-react";
+import { Check, ChevronsUpDown, Loader2, Plus } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList,
+} from "@/components/ui/command";
+import { cn } from "@/lib/utils";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -23,6 +28,7 @@ import {
 import { WarehouseItem, WarehouseUnit } from "@/lib/api/warehouse";
 import { localizedName, nullEmpty, omitEmpty, NONE } from "./utils";
 import { ManufacturerDialog } from "./manufacturer-dialog";
+import { UnitDialog } from "./unit-dialog";
 
 interface ItemDialogProps {
   open: boolean;
@@ -55,6 +61,9 @@ export function ItemDialog({ open, onOpenChange, item, onCreated, defaultName }:
   const { data: units = [] } = useWarehouseUnits();
   const { data: manufacturers = [] } = useWarehouseManufacturers();
   const [manufacturerDialogOpen, setManufacturerDialogOpen] = useState(false);
+  const [unitDialogOpen, setUnitDialogOpen] = useState(false);
+  const [unitPickerOpen, setUnitPickerOpen] = useState(false);
+  const [manufacturerPickerOpen, setManufacturerPickerOpen] = useState(false);
 
   const formSchema = z.object({
     partCode: z.string(),
@@ -223,18 +232,60 @@ export function ItemDialog({ open, onOpenChange, item, onCreated, defaultName }:
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>{t("warehouse.items.fields.unit")}</FormLabel>
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <FormControl>
-                        <SelectTrigger><SelectValue placeholder={t("warehouse.items.selectUnit")} /></SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {units.map((u) => (
-                          <SelectItem key={u.id} value={u.id}>
-                            {u.name}{u.symbol ? ` (${u.symbol})` : ""}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    {/* Searchable, with "+" to add a unit without leaving the dialog. */}
+                    <div className="flex gap-2">
+                      <Popover open={unitPickerOpen} onOpenChange={setUnitPickerOpen}>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              role="combobox"
+                              aria-expanded={unitPickerOpen}
+                              className="flex-1 justify-between px-3 font-normal"
+                            >
+                              {(() => {
+                                const u = units.find((x) => x.id === field.value);
+                                return u
+                                  ? <span className="truncate">{u.name}{u.symbol ? ` (${u.symbol})` : ""}</span>
+                                  : <span className="text-muted-foreground">{t("warehouse.items.selectUnit")}</span>;
+                              })()}
+                              <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-(--radix-popover-trigger-width) min-w-48 p-0" align="start">
+                          <Command>
+                            <CommandInput placeholder="ابحث عن وحدة…" />
+                            <CommandList>
+                              <CommandEmpty>لا توجد وحدة بهذا الاسم</CommandEmpty>
+                              <CommandGroup>
+                                {units.map((u) => (
+                                  <CommandItem
+                                    key={u.id}
+                                    value={`${u.name} ${u.symbol ?? ""}`}
+                                    onSelect={() => { field.onChange(u.id); setUnitPickerOpen(false); }}
+                                  >
+                                    <Check className={cn("h-4 w-4", field.value === u.id ? "opacity-100" : "opacity-0")} />
+                                    {u.name}{u.symbol ? ` (${u.symbol})` : ""}
+                                  </CommandItem>
+                                ))}
+                              </CommandGroup>
+                            </CommandList>
+                          </Command>
+                        </PopoverContent>
+                      </Popover>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label="إضافة وحدة"
+                        title="إضافة وحدة"
+                        onClick={() => setUnitDialogOpen(true)}
+                      >
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </div>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -262,21 +313,54 @@ export function ItemDialog({ open, onOpenChange, item, onCreated, defaultName }:
                 <FormItem>
                   <FormLabel>{t("warehouse.items.fields.manufacturer")}</FormLabel>
                   <div className="flex gap-2">
-                    <Select
-                      value={field.value || NONE}
-                      onValueChange={(v) => field.onChange(v === NONE ? "" : v)}
-                    >
-                      <FormControl>
-                        <SelectTrigger className="flex-1"><SelectValue placeholder={t("warehouse.items.selectManufacturer")} /></SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value={NONE}>{t("warehouse.common.none")}</SelectItem>
-                        {manufacturers.map((m) => (
-                          // Brand names read in English in every locale; the Arabic one only stands in when missing.
-                          <SelectItem key={m.id} value={m.id}>{m.name || m.nameAr}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    {/* Searchable like the unit; brand names read in English in every locale,
+                        the Arabic one only stands in when missing. */}
+                    <Popover open={manufacturerPickerOpen} onOpenChange={setManufacturerPickerOpen}>
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            role="combobox"
+                            aria-expanded={manufacturerPickerOpen}
+                            className="flex-1 justify-between px-3 font-normal"
+                          >
+                            {(() => {
+                              const m = manufacturers.find((x) => x.id === field.value);
+                              return <span className="truncate">{m ? (m.name || m.nameAr) : t("warehouse.common.none")}</span>;
+                            })()}
+                            <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-(--radix-popover-trigger-width) min-w-48 p-0" align="start">
+                        <Command>
+                          <CommandInput placeholder="ابحث عن شركة مصنّعة…" />
+                          <CommandList>
+                            <CommandEmpty>لا توجد شركة بهذا الاسم</CommandEmpty>
+                            <CommandGroup>
+                              <CommandItem
+                                value={`__none__ ${t("warehouse.common.none")}`}
+                                onSelect={() => { field.onChange(""); setManufacturerPickerOpen(false); }}
+                              >
+                                <Check className={cn("h-4 w-4", !field.value ? "opacity-100" : "opacity-0")} />
+                                {t("warehouse.common.none")}
+                              </CommandItem>
+                              {manufacturers.map((m) => (
+                                <CommandItem
+                                  key={m.id}
+                                  value={`${m.name ?? ""} ${m.nameAr ?? ""} ${m.id}`}
+                                  onSelect={() => { field.onChange(m.id); setManufacturerPickerOpen(false); }}
+                                >
+                                  <Check className={cn("h-4 w-4", field.value === m.id ? "opacity-100" : "opacity-0")} />
+                                  {m.name || m.nameAr}
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
                     <Button
                       type="button"
                       variant="outline"
@@ -343,6 +427,11 @@ export function ItemDialog({ open, onOpenChange, item, onCreated, defaultName }:
           </form>
         </Form>
       </DialogContent>
+      <UnitDialog
+        open={unitDialogOpen}
+        onOpenChange={setUnitDialogOpen}
+        onCreated={(u) => form.setValue("unitId", u.id, { shouldDirty: true, shouldValidate: true })}
+      />
       <ManufacturerDialog
         open={manufacturerDialogOpen}
         onOpenChange={setManufacturerDialogOpen}
