@@ -31,8 +31,10 @@ export default async function LocaleLayout({
   return (
     <ThemeProvider
       attribute="class"
-      defaultTheme="system"
-      enableSystem
+      // Light unless the user picks dark from the header toggle — the device's
+      // own dark mode is not followed.
+      defaultTheme="light"
+      enableSystem={false}
       disableTransitionOnChange
     >
       <QueryProvider>
