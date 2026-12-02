@@ -21,6 +21,9 @@ import {
 import { MaterialRequestLine } from "@/lib/api/warehouse-operations";
 import { filledLines, LineDraft, LineItemsEditor, newLine } from "./line-items-editor";
 import {
+  UnavailableItemsNotice, useWarehouseStockItems, WarehouseStockEmpty, WarehouseStockLoading,
+} from "./warehouse-stock-items";
+import {
   DetailItem, DialogLoading, Field, FrozenWarehouseNotice, OptionSelect, ReasonDialog, refNo,
   StatusBadge, toQty, useWarehouseFormat, useWarehouseLookups, warehouseOptions,
 } from "./shared";
@@ -51,8 +54,12 @@ function MaterialRequestCreateForm({ onDone }: { onDone: () => void }) {
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<LineDraft[]>(() => [newLine()]);
 
+  // Filled from the chosen warehouse, so once one is picked only its items are
+  // offered — those it holds at zero too, since a request may wait for restock.
+  const stock = useWarehouseStockItems(warehouseId, items, lines);
+
   const valid = filledLines(lines);
-  const canSubmit = !!warehouseId && valid.length > 0;
+  const canSubmit = !!warehouseId && valid.length > 0 && stock.settled && stock.unavailable.length === 0;
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
@@ -83,12 +90,15 @@ function MaterialRequestCreateForm({ onDone }: { onDone: () => void }) {
             />
           </Field>
           <Field label={t("warehouse.shared.items")} required>
+            <WarehouseStockEmpty show={stock.empty} text="لا توجد أصناف في هذا المستودع." />
+            <WarehouseStockLoading show={stock.loading} />
             <LineItemsEditor
               lines={lines}
               onChange={setLines}
-              items={items}
+              items={stock.offeredItems}
               qtyLabel={t("warehouse.materialRequests.requestedQty")}
             />
+            <UnavailableItemsNotice items={stock.unavailable} />
           </Field>
           <Field label={t("warehouse.shared.notes")}>
             <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />

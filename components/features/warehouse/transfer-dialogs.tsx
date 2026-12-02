@@ -17,6 +17,9 @@ import { PERMISSIONS } from "@/lib/permissions/catalog";
 import { useCreateTransfer, useReceiveTransfer, useTransfer } from "@/lib/hooks/use-warehouse-operations";
 import { filledLines, LineDraft, LineItemsEditor, newLine } from "./line-items-editor";
 import {
+  UnavailableItemsNotice, useWarehouseStockItems, WarehouseStockEmpty, WarehouseStockLoading,
+} from "./warehouse-stock-items";
+import {
   DetailItem, DialogLoading, Field, FrozenWarehouseNotice, OptionSelect, refNo,
   StatusBadge, toQty, useWarehouseFormat, useWarehouseLookups, warehouseOptions,
 } from "./shared";
@@ -48,9 +51,13 @@ function TransferCreateForm({ onDone }: { onDone: () => void }) {
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<LineDraft[]>(() => [newLine()]);
 
+  // Only what the source warehouse actually has can be sent out of it.
+  const stock = useWarehouseStockItems(fromWarehouseId, items, lines, { requireQty: true });
+
   const valid = filledLines(lines);
   const sameWarehouse = !!fromWarehouseId && fromWarehouseId === toWarehouseId;
-  const canSubmit = !!fromWarehouseId && !!toWarehouseId && !sameWarehouse && valid.length > 0;
+  const canSubmit = !!fromWarehouseId && !!toWarehouseId && !sameWarehouse && valid.length > 0
+    && stock.settled && stock.unavailable.length === 0;
   const options = warehouseOptions(warehouses, true);
 
   const handleSubmit = async () => {
@@ -97,7 +104,10 @@ function TransferCreateForm({ onDone }: { onDone: () => void }) {
             <p className="text-sm text-destructive">{t("warehouse.transfers.sameWarehouseError")}</p>
           )}
           <Field label={t("warehouse.shared.items")} required>
-            <LineItemsEditor lines={lines} onChange={setLines} items={items} />
+            <WarehouseStockEmpty show={stock.empty} text="لا توجد أصناف بكمية في المستودع المصدر." />
+            <WarehouseStockLoading show={stock.loading} />
+            <LineItemsEditor lines={lines} onChange={setLines} items={stock.offeredItems} />
+            <UnavailableItemsNotice items={stock.unavailable} />
           </Field>
           <Field label={t("warehouse.shared.notes")}>
             <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
