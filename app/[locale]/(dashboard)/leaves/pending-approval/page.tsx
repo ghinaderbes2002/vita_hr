@@ -34,6 +34,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/shared/page-header";
+import { EmployeeLeaveBalances } from "@/components/features/leave-requests/employee-leave-balances";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/features/leave-requests/status-badge";
 import { ApprovalTimeline } from "@/components/features/requests/approval-timeline";
@@ -459,6 +460,14 @@ export default function PendingApprovalPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            {/* HR's approval only: the employee's balances to decide against. */}
+            {activeTab === "hr" && selectedRequest?.employeeId && (
+              <EmployeeLeaveBalances
+                employeeId={selectedRequest.employeeId}
+                year={new Date(selectedRequest.startDate).getFullYear()}
+                requestedTypeId={selectedRequest.leaveTypeId}
+              />
+            )}
             <div>
               <label className="text-sm font-medium">ملاحظات (اختياري)</label>
               <Textarea

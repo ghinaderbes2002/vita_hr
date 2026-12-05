@@ -28,6 +28,7 @@ import { useAuthStore } from "@/lib/stores/auth-store";
 import { useEmployeeBasic } from "@/lib/hooks/use-employees";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { EmployeeLeaveBalances } from "@/components/features/leave-requests/employee-leave-balances";
 import {
   Dialog,
   DialogContent,
@@ -296,6 +297,19 @@ export default function ViewLeaveRequestPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* HR only, while the request waits on them: the employee's balances to decide against. */}
+      {canApproveAsHr && request.employeeId && (
+        <Card>
+          <CardContent className="pt-5">
+            <EmployeeLeaveBalances
+              employeeId={request.employeeId}
+              year={new Date(request.startDate).getFullYear()}
+              requestedTypeId={request.leaveTypeId}
+            />
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
