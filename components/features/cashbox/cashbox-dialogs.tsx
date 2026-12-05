@@ -212,7 +212,11 @@ function CashTransactionForm({
   // Moves between boxes start from a SUB box; the main box is the other end,
   // found by the server.
   const betweenBoxes = type === "HANDOVER" || type === "REFILL";
-  const eligible = boxes.filter((b) => b.isActive !== false && (!betweenBoxes || b.type === "SUB"));
+  // Moves between boxes start from a sub box; a disbursement only leaves a main box.
+  const eligible = boxes.filter((b) =>
+    b.isActive !== false
+    && (!betweenBoxes || b.type === "SUB")
+    && (type !== "DISBURSEMENT" || b.type !== "SUB"));
   const mainBox = boxes.find((b) => b.type === "MAIN");
   const startBox = eligible.some((b) => b.id === defaultBoxId) ? defaultBoxId! : "";
 
@@ -448,7 +452,11 @@ function CashCountForm({ defaultBoxId, onDone }: { defaultBoxId?: string; onDone
 // ── "New transaction" button ─────────────────────────────────────────────────
 
 /** A button opening the four transaction kinds, each in its own dialog. */
-export function NewTransactionMenu({ defaultBoxId }: { defaultBoxId?: string }) {
+export function NewTransactionMenu({ defaultBoxId, boxType }: {
+  defaultBoxId?: string;
+  /** On a box's own page: a sub box pays nothing out, so it gets no disbursement. */
+  boxType?: CashBoxType;
+}) {
   const t = useTranslations("cashbox");
   const { hasPermission, isAdmin } = usePermissions();
   const canCreate = isAdmin() || hasPermission(PERMISSIONS.CASHBOX.TRANSACTIONS_CREATE);
@@ -459,7 +467,9 @@ export function NewTransactionMenu({ defaultBoxId }: { defaultBoxId?: string }) 
     ...(canDeposit ? ["DEPOSIT" as const] : []),
     // Handover and refill always run between a sub box and the main box, so
     // they are offered on the main box's page too (the sub box is picked there).
-    ...(canCreate ? ["DISBURSEMENT", "RECEIPT", "HANDOVER", "REFILL"] as const : []),
+    ...(canCreate
+      ? (boxType === "SUB" ? ["RECEIPT", "HANDOVER", "REFILL"] as const : ["DISBURSEMENT", "RECEIPT", "HANDOVER", "REFILL"] as const)
+      : []),
   ];
   if (kinds.length === 0) return null;
   return (

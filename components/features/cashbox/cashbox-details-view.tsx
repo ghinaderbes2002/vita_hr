@@ -89,7 +89,7 @@ export function CashBoxDetailsView({
                 {t("count.addTitle")}
               </Button>
             </ActionGuard>
-            <NewTransactionMenu defaultBoxId={box.id} />
+            <NewTransactionMenu defaultBoxId={box.id} boxType={box.type} />
           </div>
         </CardContent>
       </Card>

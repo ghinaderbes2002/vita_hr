@@ -73,6 +73,7 @@ import {
   CreateInterviewEvaluationData,
 } from "@/lib/api/interview-evaluations";
 import { usePermissions } from "@/lib/hooks/use-permissions";
+import { PERMISSIONS } from "@/lib/permissions/catalog";
 
 const STATUS_CONFIG: Record<JobApplicationStatus, { bg: string }> = Object.fromEntries(
   Object.entries(STATUS_BADGE).map(([k, bg]) => [k, { bg }]),
@@ -539,7 +540,9 @@ export default function JobApplicationDetailPage() {
             const status = app.status as JobApplicationStatus;
             const next = HR_TRANSITIONS[status] ?? [];
             const awaitingCeo = AWAITING_CEO.includes(status);
-            const isCeo = hasPermission("job-applications:ceo-approve");
+            // Two separate permissions: approving the hire, and sending it back to HR.
+            const canApprove = hasPermission(PERMISSIONS.JOB_APPLICATIONS.CEO_APPROVE);
+            const canReturn = hasPermission(PERMISSIONS.JOB_APPLICATIONS.CEO_RETURN);
 
             if (status === "HIRED" || status === "REJECTED") {
               return <p className="text-sm text-muted-foreground">الطلب في حالة نهائية — لا إجراءات متاحة.</p>;
@@ -547,14 +550,14 @@ export default function JobApplicationDetailPage() {
 
             // Waiting on the CEO: only the CEO acts; HR sees where it stands.
             if (awaitingCeo) {
-              if (!isCeo) {
+              if (!canApprove && !canReturn) {
                 return (
                   <p className="flex items-center gap-2 text-sm text-indigo-700">
                     <Clock className="h-4 w-4" /> بانتظار قرار المدير التنفيذي.
                   </p>
                 );
               }
-              if (returning) {
+              if (returning && canReturn) {
                 return (
                   <div className="rounded-lg border p-4 space-y-3 bg-muted/30">
                     <p className="font-medium">إعادة الطلب للموارد البشرية</p>
@@ -583,21 +586,25 @@ export default function JobApplicationDetailPage() {
               }
               return (
                 <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="outline"
-                    className="border-green-300 text-green-700 hover:bg-green-50"
-                    onClick={handleCEOApprove}
-                    disabled={approveCEO.isPending}
-                  >
-                    {approveCEO.isPending ? t("jobApplications.processing") : "موافقة على التوظيف"}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="border-orange-300 text-orange-700 hover:bg-orange-50"
-                    onClick={() => setReturning(true)}
-                  >
-                    إعادة للموارد البشرية
-                  </Button>
+                  {canApprove && (
+                    <Button
+                      variant="outline"
+                      className="border-green-300 text-green-700 hover:bg-green-50"
+                      onClick={handleCEOApprove}
+                      disabled={approveCEO.isPending}
+                    >
+                      {approveCEO.isPending ? t("jobApplications.processing") : "موافقة على التوظيف"}
+                    </Button>
+                  )}
+                  {canReturn && (
+                    <Button
+                      variant="outline"
+                      className="border-orange-300 text-orange-700 hover:bg-orange-50"
+                      onClick={() => setReturning(true)}
+                    >
+                      إعادة للموارد البشرية
+                    </Button>
+                  )}
                 </div>
               );
             }

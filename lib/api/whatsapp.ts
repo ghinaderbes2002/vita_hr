@@ -12,14 +12,15 @@ export interface WhatsappStatus {
 
 export const whatsappApi = {
   status: async (): Promise<WhatsappStatus> => {
-    const { data } = await apiClient.get("/whatsapp/status");
+    const { data } = await apiClient.get("/whatsapp/status", { params: { _: Date.now() } });
     const d = data?.data ?? data;
     return { connected: !!d?.connected, hasQrPending: !!d?.hasQrPending };
   },
 
   /** A data URL ready for <img src>; null when already linked or not started yet. */
   qr: async (): Promise<string | null> => {
-    const { data } = await apiClient.get("/whatsapp/qr");
+    // A QR code is short-lived: never take it from the browser cache (a 304).
+    const { data } = await apiClient.get("/whatsapp/qr", { params: { _: Date.now() } });
     const d = data?.data ?? data;
     return d?.qrDataUrl ?? null;
   },

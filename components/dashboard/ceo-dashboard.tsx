@@ -243,7 +243,10 @@ export function CEODashboard({ d, locale, router, afterHero }: { d: any; locale:
 
   const { hasPermission, isAdmin } = usePermissions();
   const canExec = isAdmin() || hasPermission(PERMISSIONS.REQUESTS.CEO_APPROVE);
-  const canHire = isAdmin() || hasPermission(PERMISSIONS.JOB_APPLICATIONS.CEO_APPROVE);
+  // Either decision on a hire (approve, or send back to HR) puts it in the queue.
+  const canHire = isAdmin()
+    || hasPermission(PERMISSIONS.JOB_APPLICATIONS.CEO_APPROVE)
+    || hasPermission(PERMISSIONS.JOB_APPLICATIONS.CEO_RETURN);
 
   const now = new Date();
   const year = now.getFullYear();

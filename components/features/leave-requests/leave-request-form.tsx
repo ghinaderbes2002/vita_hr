@@ -31,7 +31,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useLeaveTypes } from "@/lib/hooks/use-leave-types";
 import { useEmployeesBasicList, useMyEmployee } from "@/lib/hooks/use-employees";
-import { useMyLeaveBalances } from "@/lib/hooks/use-leave-balances";
+import { useHourlyBalance, useMyLeaveBalances } from "@/lib/hooks/use-leave-balances";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { CreateLeaveRequestData, CreateHourlyLeaveData, LeaveRequest } from "@/lib/api/leave-requests";
 import { useState } from "react";
@@ -219,6 +219,20 @@ export function LeaveRequestForm({ onSubmit, onHourlySubmit, initialData, isLoad
   const selectedBalance = !selectedLeaveTypeId || isHourlyType || selectedLeaveType?.isUnlimited
     ? undefined
     : extractArray(myBalances).find((b: any) => b.leaveTypeId === selectedLeaveTypeId);
+  // Every type's balance, shown beside it in the type list so the employee sees
+  // all of them before picking: days left for the year, hours left this month
+  // for the hourly type.
+  const { data: hourlyBalance } = useHourlyBalance(myEmployee?.id ?? "");
+  const balanceHint = (type: any): { text: string; empty: boolean } | null => {
+    if (type.isUnlimited) return { text: "غير محدود", empty: false };
+    if (type.maxHoursPerMonth != null) {
+      if (!hourlyBalance || hourlyBalance.leaveTypeId !== type.id) return null;
+      return { text: `متبقٍ ${hourlyBalance.remainingHours} / ${hourlyBalance.totalHours} ساعة هذا الشهر`, empty: hourlyBalance.remainingHours <= 0 };
+    }
+    const b = extractArray(myBalances).find((x: any) => x.leaveTypeId === type.id);
+    if (!b) return null;
+    return { text: `متبقٍ ${b.remainingDays} / ${b.totalDays} يوم`, empty: b.remainingDays <= 0 };
+  };
   // When editing, this request's days are already counted in the balance.
   const remainingAfter = selectedBalance && totalDaysPreview !== null && !initialData
     ? selectedBalance.remainingDays - totalDaysPreview
@@ -362,6 +376,14 @@ export function LeaveRequestForm({ onSubmit, onHourlySubmit, initialData, isLoad
                             [مرة واحدة مدى الحياة]
                           </span>
                         )}
+                        {(() => {
+                          const hint = balanceHint(type);
+                          return hint && (
+                            <span className={cn("ms-auto ps-3 text-xs tabular-nums", hint.empty ? "text-red-500" : "text-green-600")}>
+                              {hint.text}
+                            </span>
+                          );
+                        })()}
                       </span>
                     </SelectItem>
                   ))}

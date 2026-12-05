@@ -41,12 +41,21 @@ function WhatsappContent() {
     refetchInterval: (q) => (q.state.data?.connected ? 30_000 : 3_000),
   });
   const connected = !!status.data?.connected;
+  // Signed out by WhatsApp (e.g. the linked device was removed): the server
+  // holds a dead session, won't reconnect on its own and offers no QR. Only a
+  // logout clears it and brings a fresh code.
+
   const qr = useQuery({
     queryKey: [KEY, "qr"],
     queryFn: whatsappApi.qr,
     enabled: status.isSuccess && !connected,
     refetchInterval: 5_000,
   });
+
+  // Signed out by WhatsApp (e.g. the linked device was removed from the phone):
+  // the server keeps a dead session, won't reconnect on its own and has no QR
+  // to offer. Only a logout clears it and brings a fresh code.
+  const stuck = status.isSuccess && !connected && !status.data?.hasQrPending && qr.isSuccess && !qr.data;
 
   const logout = useMutation({
     mutationFn: whatsappApi.logout,
@@ -91,7 +100,8 @@ function WhatsappContent() {
             )}
             <p className="text-sm text-muted-foreground">{connected ? t("connectedHint") : t("notConnectedHint")}</p>
             <p className="text-xs text-muted-foreground">{t("onlyNew")}</p>
-            {connected && (
+            {/* Not only when connected: a dead session has to be cleared the same way. */}
+            {status.isSuccess && (
               <Button variant="outline" className="gap-2 text-destructive hover:text-destructive"
                 disabled={logout.isPending} onClick={() => setConfirmLogout(true)}>
                 {logout.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
@@ -121,6 +131,14 @@ function WhatsappContent() {
                     <Skeleton className="h-full w-full" />
                   ) : qr.data ? (
                     <img src={qr.data} alt="WhatsApp QR" className="h-full w-full object-contain" />
+                  ) : stuck ? (
+                    <div className="flex flex-col items-center gap-3 px-4 text-center text-sm">
+                      <p className="text-amber-800">{t("sessionEnded")}</p>
+                      <Button size="sm" className="gap-1.5" disabled={logout.isPending} onClick={() => logout.mutate()}>
+                        {logout.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                        {t("newQr")}
+                      </Button>
+                    </div>
                   ) : (
                     <div className="flex flex-col items-center gap-2 px-4 text-center text-sm text-muted-foreground">
                       <Loader2 className="h-6 w-6 animate-spin" />
