@@ -234,7 +234,7 @@ function Panel({
   );
 }
 
-export function CEODashboard({ d, locale, router }: { d: any; locale: string; router: any }) {
+export function CEODashboard({ d, locale, router, afterHero }: { d: any; locale: string; router: any; afterHero?: React.ReactNode }) {
   const t = useTranslations("dashboard");
   const tr = useTranslations();
   const isRtl = locale === "ar";
@@ -660,6 +660,8 @@ export function CEODashboard({ d, locale, router }: { d: any; locale: string; ro
           </div>
         </div>
       </section>
+
+      {afterHero}
 
       {/* ── Operations: the clinic, podiatry and physiotherapy figures in one box ── */}
       {clinic && (

@@ -5,7 +5,8 @@ import { apiClient } from "./client";
  * الإضافية، والباك يربط الاستبيان تلقائياً بآخر حالة للمريض في نفس القسم
  * ويجمّد معالجيها لحظة الإنشاء، فلا يُرسل الفرونت caseId ولا practitionerId.
  */
-export type SurveyDepartment = "PROSTHETICS" | "PODIATRY" | "PHYSIO";
+/** ORTHOTICS asks only the five shared questions, and has no weighted score. */
+export type SurveyDepartment = "PROSTHETICS" | "PODIATRY" | "PHYSIO" | "ORTHOTICS";
 export type SurveyGender = "MALE" | "FEMALE";
 export type SurveyAgeGroup =
   | "UNDER_18" | "FROM_18_25" | "FROM_26_30" | "FROM_31_40"
@@ -96,7 +97,7 @@ export interface PaginatedPatientSurveys {
 
 export interface PatientSurveyStats {
   total: number;
-  byDepartment: { prosthetics: number; podiatry: number; physio: number };
+  byDepartment: { prosthetics: number; podiatry: number; physio: number; orthotics: number };
   /** Out of 5. */
   averageRating: number;
   /** Mean overallCompanyRating across every survey ÷ 5 × 100. */
@@ -122,7 +123,10 @@ export interface SurveyQuestionStat {
 /** Filters the stats share with the list. */
 export type PatientSurveyStatsParams = Pick<PatientSurveyListParams, "department" | "dateFrom" | "dateTo">;
 
-/** A patient who should be asked for a survey: a week or more since delivery / the podiatry exam, no survey yet. */
+/**
+ * A patient who should be asked for a survey: 24 hours or more since the event
+ * (delivery, Vitafoot install decision, physio discharge), no survey yet.
+ */
 export interface SurveyFollowupPatient {
   id: string;
   patientNumber?: string | null;
@@ -132,14 +136,31 @@ export interface SurveyFollowupPatient {
 }
 export interface SurveyPendingFollowups {
   prosthetics: { caseId: string; patientId: string; patient: SurveyFollowupPatient; deliveredAt: string; daysSinceDelivered: number }[];
-  podiatry: { receptionId: string; patientId: string; patient: SurveyFollowupPatient; sessionDate: string; daysSinceSession: number }[];
+  /** Both "installed" and "not installed"; undecided receptions are left out. The latest decided form wins. */
+  podiatry: {
+    receptionId: string; patientId: string; patient: SurveyFollowupPatient;
+    sessionDate: string; daysSinceSession: number;
+    installStatus?: "INSTALLED" | "NOT_INSTALLED" | null;
+    decidedAt?: string | null;
+    daysSinceDecided?: number | null;
+  }[];
+  physio: { caseId: string; patientId: string; patient: SurveyFollowupPatient; dischargedAt: string; daysSinceDischarged: number }[];
+  orthotics: { receptionId: string; patientId: string; patient: SurveyFollowupPatient; deliveredAt: string; daysSinceDelivered: number }[];
+  /** Vitafoot totals by install status, always for the whole list. */
+  podiatryCounts?: { installed: number; notInstalled: number };
 }
 
 export const patientSurveysApi = {
   pendingFollowups: async (): Promise<SurveyPendingFollowups> => {
     const { data } = await apiClient.get("/patients/surveys/pending-followups");
     const d = data?.data ?? data;
-    return { prosthetics: d?.prosthetics ?? [], podiatry: d?.podiatry ?? [] };
+    return {
+      prosthetics: d?.prosthetics ?? [],
+      podiatry: d?.podiatry ?? [],
+      physio: d?.physio ?? [],
+      orthotics: d?.orthotics ?? [],
+      podiatryCounts: d?.podiatryCounts,
+    };
   },
   stats: async (params?: PatientSurveyStatsParams): Promise<PatientSurveyStats> => {
     const { data } = await apiClient.get("/patients/surveys/stats", { params });
@@ -150,6 +171,7 @@ export const patientSurveysApi = {
         prosthetics: d?.byDepartment?.prosthetics ?? 0,
         podiatry: d?.byDepartment?.podiatry ?? 0,
         physio: d?.byDepartment?.physio ?? 0,
+        orthotics: d?.byDepartment?.orthotics ?? 0,
       },
       averageRating: d?.averageRating ?? 0,
       satisfactionPercent: d?.satisfactionPercent ?? 0,

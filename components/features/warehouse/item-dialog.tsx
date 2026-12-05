@@ -25,7 +25,7 @@ import {
   useCreateWarehouseItem, useUpdateWarehouseItem,
   useWarehouseCategories, useWarehouseManufacturers, useWarehouseUnits,
 } from "@/lib/hooks/use-warehouse";
-import { WarehouseItem, WarehouseUnit } from "@/lib/api/warehouse";
+import { CreateWarehouseItemDto, WarehouseItem, WarehouseUnit } from "@/lib/api/warehouse";
 import { localizedName, nullEmpty, omitEmpty, NONE } from "./utils";
 import { ManufacturerDialog } from "./manufacturer-dialog";
 import { UnitDialog } from "./unit-dialog";
@@ -38,6 +38,17 @@ interface ItemDialogProps {
   onCreated?: (item: WarehouseItem) => void;
   /** Starting name for a new item, e.g. what was typed into a search that found nothing. */
   defaultName?: string;
+  /** Starting part code for a new item. */
+  defaultPartCode?: string;
+  /**
+   * Saves a new item somewhere other than POST /warehouse/items — e.g. defining
+   * an unidentified part, which creates the item and links the part in one call.
+   * Errors are expected to be reported by the caller.
+   */
+  submitCreate?: (dto: CreateWarehouseItemDto) => Promise<unknown>;
+  /** Pending state of submitCreate. */
+  submitting?: boolean;
+  title?: string;
 }
 
 // The item code (SKU) is not asked for: the API generates one (VTX-ITM-000001…).
@@ -50,7 +61,9 @@ const defaultUnitId = (units: WarehouseUnit[]) =>
     /^(قطعة|قطعه|piece|pieces|pcs|pc)$/i.test(u.name.trim()) || /^(pcs|pc)$/i.test(u.symbol?.trim() ?? ""),
   )?.id ?? "";
 
-export function ItemDialog({ open, onOpenChange, item, onCreated, defaultName }: ItemDialogProps) {
+export function ItemDialog({
+  open, onOpenChange, item, onCreated, defaultName, defaultPartCode, submitCreate, submitting, title,
+}: ItemDialogProps) {
   const t = useTranslations();
   const locale = useLocale();
   const isEdit = !!item;
@@ -98,7 +111,7 @@ export function ItemDialog({ open, onOpenChange, item, onCreated, defaultName }:
   useEffect(() => {
     if (!open) return;
     form.reset({
-      partCode: item?.partCode ?? "",
+      partCode: item?.partCode ?? defaultPartCode ?? "",
       name: item?.name ?? defaultName ?? "",
       nameAr: item?.nameAr ?? "",
       categoryId: item?.categoryId ?? "",
@@ -128,10 +141,13 @@ export function ItemDialog({ open, onOpenChange, item, onCreated, defaultName }:
       if (isEdit) {
         await updateItem.mutateAsync({ id: item.id, dto: { ...nullEmpty(rest), minStock: min, stockAlert, isActive } });
       } else {
-        const created = await createItem.mutateAsync({
-          ...omitEmpty(rest), ...(min !== null ? { minStock: min } : {}), stockAlert,
-        });
-        if (created?.id) onCreated?.(created);
+        const dto = { ...omitEmpty(rest), ...(min !== null ? { minStock: min } : {}), stockAlert } as CreateWarehouseItemDto;
+        if (submitCreate) {
+          await submitCreate(dto);
+        } else {
+          const created = await createItem.mutateAsync(dto);
+          if (created?.id) onCreated?.(created);
+        }
       }
       onOpenChange(false);
     } catch {
@@ -139,14 +155,14 @@ export function ItemDialog({ open, onOpenChange, item, onCreated, defaultName }:
     }
   };
 
-  const isLoading = createItem.isPending || updateItem.isPending;
+  const isLoading = createItem.isPending || updateItem.isPending || !!submitting;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[640px] max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {isEdit ? t("warehouse.items.edit") : t("warehouse.items.add")}
+            {title ?? (isEdit ? t("warehouse.items.edit") : t("warehouse.items.add"))}
           </DialogTitle>
         </DialogHeader>
 

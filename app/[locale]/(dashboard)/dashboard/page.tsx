@@ -612,13 +612,21 @@ export default function DashboardPage() {
         </div>
       </div>}
 
-      {/* The latest stars of the month, for everyone; renders nothing until a cycle closes. */}
-      {hasPermission(PERMISSIONS.STAR_OF_MONTH.VIEW) && <CurrentStarsCard />}
+      {/* The latest stars of the month, for everyone; renders nothing until a cycle closes.
+          The CEO view shows it under its own greeting instead. */}
+      {!isCeoView && hasPermission(PERMISSIONS.STAR_OF_MONTH.VIEW) && <CurrentStarsCard />}
 
       {/* Role-based content */}
       {role === "MANAGER" && !isFollowUpOfficial && <ManagerDashboard d={d} locale={locale} router={router} employeeId={d?.employee?.id} />}
       {role === "HR" && !isFollowUpOfficial && <HRDashboard d={d} locale={locale} router={router} />}
-      {isCeoView && <CEODashboard d={d} locale={locale} router={router} />}
+      {isCeoView && (
+        <CEODashboard
+          d={d}
+          locale={locale}
+          router={router}
+          afterHero={hasPermission(PERMISSIONS.STAR_OF_MONTH.VIEW) ? <CurrentStarsCard /> : null}
+        />
+      )}
       {role === "CFO" && !isFollowUpOfficial && <CFODashboard d={d} locale={locale} router={router} />}
       {(isFollowUpOfficial || !role || !["MANAGER", "HR", "CEO", "CFO"].includes(role)) && <EmployeeDashboard d={d} locale={locale} router={router} />}
 

@@ -199,6 +199,18 @@ export const cashboxApi = {
   // ── Boxes ──
   getBoxes: async (): Promise<CashBox[]> => list<CashBox>((await apiClient.get(`${BASE}/boxes`)).data),
   getBox: async (id: string): Promise<CashBox> => unwrap((await apiClient.get(`${BASE}/boxes/${id}`)).data),
+  /**
+   * The boxes the signed-in employee is custodian of (cashbox.my_box.read).
+   * Empty when they hold none — and, until the API has the route, on a 404.
+   */
+  getMyBoxes: async (): Promise<CashBox[]> => {
+    try {
+      return list<CashBox>((await apiClient.get(`${BASE}/my-boxes`)).data);
+    } catch (e) {
+      if ((e as { response?: { status?: number } })?.response?.status === 404) return [];
+      throw e;
+    }
+  },
   createBox: async (dto: CreateCashBoxDto): Promise<CashBox> => unwrap((await apiClient.post(`${BASE}/boxes`, dto)).data),
   updateBox: async (id: string, dto: UpdateCashBoxDto): Promise<CashBox> =>
     unwrap((await apiClient.patch(`${BASE}/boxes/${id}`, dto)).data),

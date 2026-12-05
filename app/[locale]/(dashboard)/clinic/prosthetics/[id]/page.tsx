@@ -20,6 +20,7 @@ import { Separator } from "@/components/ui/separator";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { UnidentifiedPartBadge } from "@/components/features/warehouse/unidentified-part-status";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -4038,8 +4039,8 @@ export default function ProstheticsCasePage() {
   // Scenario 2 — a free-text part not in the catalog, entered via the "add new
   // item" dialog inside the combobox. Submitted with a code and name and no
   // item link; the backend saves it unlinked.
-  const [customPartDialog, setCustomPartDialog] = useState<{ open: boolean; name: string; code: string }>(
-    { open: false, name: "", code: "" }
+  const [customPartDialog, setCustomPartDialog] = useState<{ open: boolean; name: string; code: string; note?: string }>(
+    { open: false, name: "", code: "", note: "" }
   );
   const [gaitForm, setGaitForm] = useState({ clinicalConclusion: "", recommendations: "", treatmentPlan: "" });
   const [balanceForm, setBalanceForm] = useState({ overallLevel: "", fallRisk: "LOW" as "LOW" | "MODERATE" | "HIGH", notes: "" });
@@ -5342,9 +5343,11 @@ export default function ProstheticsCasePage() {
         partName: name,
         supplier: supplierValue(),
         sourceLocation: compShared.sourceLocation,
+        // The note reaches the warehouse keeper when the code matches no item.
+        ...(customPartDialog.note?.trim() ? { reason: customPartDialog.note.trim() } : {}),
       },
     });
-    setCustomPartDialog({ open: false, name: "", code: "" });
+    setCustomPartDialog({ open: false, name: "", code: "", note: "" });
   };
 
   const handleSubmitGait = async () => {
@@ -7456,7 +7459,7 @@ export default function ProstheticsCasePage() {
                               value={row.warehouseItemId}
                               placeholder={t("fitting.pickFromWarehouse")}
                               onChange={(v) => setCompRows((prev) => prev.map((r, j) => j === i ? { warehouseItemId: v } : r))}
-                              onAddCustom={(search) => setCustomPartDialog({ open: true, name: "", code: search })}
+                              onAddCustom={(search) => setCustomPartDialog({ open: true, name: "", code: search, note: "" })}
                               className="h-7 border-0 shadow-none text-sm bg-transparent"
                             />
                           </td>
@@ -7562,6 +7565,12 @@ export default function ProstheticsCasePage() {
                                 <Badge variant="outline" className="text-xs">
                                   {tWhStatus(comp.materialRequest.status)}
                                 </Badge>
+                              ) : comp.unidentifiedPart ? (
+                                // A free-text part waiting on (or turned down by) the warehouse keeper.
+                                <UnidentifiedPartBadge
+                                  status={comp.unidentifiedPart.status}
+                                  rejectReason={comp.unidentifiedPart.rejectReason}
+                                />
                               ) : !reqStatus ? (
                                 <span className="text-muted-foreground text-xs">—</span>
                               ) : reqNotes ? (
@@ -7582,7 +7591,9 @@ export default function ProstheticsCasePage() {
                               )}
                             </td>
                             <td className="p-2">
-                              {reqStatus === "APPROVED" || reqStatus === "DONE"
+                              {comp.unidentifiedPart
+                                ? "—"
+                                : reqStatus === "APPROVED" || reqStatus === "DONE"
                                 ? <span className="text-xs text-green-600 font-medium">{t("fitting.deducted")}</span>
                                 : reqStatus === "PENDING"
                                 ? <span className="text-xs text-amber-600 font-medium">{t("fitting.pendingShort")}</span>
@@ -7631,9 +7642,18 @@ export default function ProstheticsCasePage() {
                         className="font-mono"
                       />
                     </div>
+                    <div className="space-y-1.5">
+                      <Label>ملاحظة لأمين المستودع</Label>
+                      <Textarea
+                        rows={2}
+                        value={customPartDialog.note ?? ""}
+                        onChange={(e) => setCustomPartDialog((s) => ({ ...s, note: e.target.value }))}
+                        placeholder="اختياري"
+                      />
+                    </div>
                   </div>
                   <DialogFooter className="flex gap-2 justify-end sm:justify-end">
-                    <Button variant="outline" onClick={() => setCustomPartDialog({ open: false, name: "", code: "" })}>{t("fitting.cancel")}</Button>
+                    <Button variant="outline" onClick={() => setCustomPartDialog({ open: false, name: "", code: "", note: "" })}>{t("fitting.cancel")}</Button>
                     <Button
                       onClick={handleAddCustomPart}
                       disabled={addComponent.isPending || !customPartDialog.name.trim() || !customPartDialog.code.trim()}

@@ -12,12 +12,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { InventoryItemCombobox } from "@/components/clinic/inventory-item-combobox";
+import { UnidentifiedPartBadge } from "@/components/features/warehouse/unidentified-part-status";
 import { useWarehouseItems, useWarehouses } from "@/lib/hooks/use-warehouse";
 import {
   useAddOrthoticsComponent, useDeleteOrthoticsComponent, useOrthoticsComponents,
@@ -48,7 +50,7 @@ export function OrthoticsFittingTab({ reception, canEdit }: { reception: Orthoti
   const [warehouseId, setWarehouseId] = useState("");
   const [rows, setRows] = useState(emptyRows);
   const [saving, setSaving] = useState(false);
-  const [custom, setCustom] = useState({ open: false, name: "", code: "" });
+  const [custom, setCustom] = useState({ open: false, name: "", code: "", note: "" });
   const [toDelete, setToDelete] = useState<OrthoticsComponent | null>(null);
 
   const supplierValue = () => (supplier === "OTTOBOCK" ? "OTTOBOCK" : supplierOther.trim() || undefined);
@@ -83,8 +85,12 @@ export function OrthoticsFittingTab({ reception, canEdit }: { reception: Orthoti
     const code = custom.code.trim();
     if (!name || !code) return;
     try {
-      await add.mutateAsync({ partCode: code, partName: name, supplier: supplierValue(), sourceLocation });
-      setCustom({ open: false, name: "", code: "" });
+      await add.mutateAsync({
+        partCode: code, partName: name, supplier: supplierValue(), sourceLocation,
+        // Reaches the warehouse keeper when the code matches no item.
+        ...(custom.note.trim() ? { note: custom.note.trim() } : {}),
+      });
+      setCustom({ open: false, name: "", code: "", note: "" });
     } catch {
       // toasted by the hook
     }
@@ -175,7 +181,7 @@ export function OrthoticsFittingTab({ reception, canEdit }: { reception: Orthoti
                               value={row.warehouseItemId}
                               placeholder="اختر من أصناف المستودع..."
                               onChange={(v) => setRows((prev) => prev.map((r, j) => (j === i ? { warehouseItemId: v } : r)))}
-                              onAddCustom={(search) => setCustom({ open: true, name: "", code: search })}
+                              onAddCustom={(search) => setCustom({ open: true, name: "", code: search, note: "" })}
                               className="h-7 border-0 bg-transparent text-sm shadow-none"
                             />
                           </td>
@@ -257,6 +263,8 @@ export function OrthoticsFittingTab({ reception, canEdit }: { reception: Orthoti
                       <td className="p-2">
                         {c.materialRequest
                           ? <Badge variant="outline" className="text-xs">{tWhStatus(c.materialRequest.status)}</Badge>
+                          : c.unidentifiedPart
+                          ? <UnidentifiedPartBadge status={c.unidentifiedPart.status} rejectReason={c.unidentifiedPart.rejectReason} />
                           : <span className="text-xs text-muted-foreground">—</span>}
                       </td>
                       {canEdit && (
@@ -284,8 +292,10 @@ export function OrthoticsFittingTab({ reception, canEdit }: { reception: Orthoti
       <Dialog open={custom.open} onOpenChange={(open) => setCustom((s) => ({ ...s, open }))}>
         <DialogContent className="max-w-sm" dir="rtl">
           <DialogHeader>
-            <DialogTitle>إضافة قطعة جديدة</DialogTitle>
-            <DialogDescription>قطعة غير موجودة بأصناف المستودع — تُحفظ بالاسم والكود.</DialogDescription>
+            <DialogTitle>إضافة قطعة غير معرّفة بالمستودع</DialogTitle>
+            <DialogDescription>
+              إذا طابق الكود صنفاً بالمستودع يُفتح طلب المواد مباشرة، وإلا تصل القطعة لأمين المستودع ليربطها بصنف أو يعرّفها أو يرفضها.
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-1">
             <div className="space-y-1.5">
@@ -296,9 +306,18 @@ export function OrthoticsFittingTab({ reception, canEdit }: { reception: Orthoti
               <Label>الكود *</Label>
               <Input className="font-mono" value={custom.code} onChange={(e) => setCustom((s) => ({ ...s, code: e.target.value }))} />
             </div>
+            <div className="space-y-1.5">
+              <Label>ملاحظة لأمين المستودع</Label>
+              <Textarea
+                rows={2}
+                value={custom.note}
+                placeholder="اختياري"
+                onChange={(e) => setCustom((s) => ({ ...s, note: e.target.value }))}
+              />
+            </div>
           </div>
           <DialogFooter className="flex justify-end gap-2 sm:justify-end">
-            <Button variant="outline" onClick={() => setCustom({ open: false, name: "", code: "" })}>إلغاء</Button>
+            <Button variant="outline" onClick={() => setCustom({ open: false, name: "", code: "", note: "" })}>إلغاء</Button>
             <Button onClick={saveCustom} disabled={add.isPending || !custom.name.trim() || !custom.code.trim() || !supplierOk}>
               {add.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "إضافة"}
             </Button>

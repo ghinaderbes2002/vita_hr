@@ -7,7 +7,7 @@ import {
   Clock, AlertCircle, RotateCcw, FileText, AlertOctagon, Coffee, DollarSign,
   Mail, Trophy, CheckCircle2, XCircle, ClipboardList, FileWarning,
   Cake, UserPlus, FileCheck, UserX, ListTodo, Briefcase, Star, CalendarPlus,
-  Settings, Users, Building2, GraduationCap, Shield, UserCog, Menu, CalendarX, Banknote, Wrench,
+  Settings, Users, Building2, GraduationCap, Shield, UserCog, Menu, CalendarX, Banknote, Wrench, PackageSearch,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -110,6 +110,8 @@ export function Header() {
     MAINTENANCE_PENDING_RECEIPT:     { icon: Banknote,      iconClass: "text-orange-500", bgClass: "bg-orange-50/60 dark:bg-orange-950/20", dotClass: "bg-orange-500" },
     MAINTENANCE_PENDING_CLOSE:       { icon: FileCheck,     iconClass: "text-indigo-500", bgClass: "bg-indigo-50/60 dark:bg-indigo-950/20", dotClass: "bg-indigo-500" },
     MAINTENANCE_COMPLETED:           { icon: Wrench,        iconClass: "text-green-500",  bgClass: "bg-green-50/60 dark:bg-green-950/20",   dotClass: "bg-green-500" },
+    WAREHOUSE_UNIDENTIFIED_PART_PENDING:  { icon: PackageSearch, iconClass: "text-amber-500", bgClass: "bg-amber-50/60 dark:bg-amber-950/20", dotClass: "bg-amber-500" },
+    WAREHOUSE_UNIDENTIFIED_PART_RESOLVED: { icon: PackageSearch, iconClass: "text-blue-500",  bgClass: "bg-blue-50/60 dark:bg-blue-950/20",   dotClass: "bg-blue-500" },
     PATIENT_SURVEY_REQUIRED:         { icon: Star,          iconClass: "text-amber-500",  bgClass: "bg-amber-50/60 dark:bg-amber-950/20",   dotClass: "bg-amber-500" },
     JOB_APPLICATION_SUBMITTED:       { icon: Briefcase,     iconClass: "text-teal-500",   bgClass: "bg-teal-50/60 dark:bg-teal-950/20",     dotClass: "bg-teal-500" },
     GENERAL:                         { icon: Mail,         iconClass: "text-blue-500",   bgClass: "bg-blue-50/60 dark:bg-blue-950/20",     dotClass: "bg-blue-500" },

@@ -49,6 +49,9 @@ export function useCreateCashCurrency() {
 export function useCashBoxes() {
   return useQuery({ queryKey: [K.boxes], queryFn: cashboxApi.getBoxes });
 }
+export function useMyCashBoxes(enabled = true) {
+  return useQuery({ queryKey: [K.boxes, "mine"], queryFn: cashboxApi.getMyBoxes, enabled });
+}
 export function useCashBox(id: string) {
   return useQuery({ queryKey: [K.boxes, id], queryFn: () => cashboxApi.getBox(id), enabled: !!id });
 }

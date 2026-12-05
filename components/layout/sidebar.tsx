@@ -76,6 +76,8 @@ import {
   ReceiptText,
   ArrowLeftRight,
   Undo2,
+  PackageSearch,
+  WalletCards,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -383,6 +385,7 @@ const navigation: NavItem[] = [
     children: [
       { title: "nav.warehouseStock", href: "/warehouse/stock", icon: Package, permission: "warehouse.stock.read" },
       { title: "nav.warehouseMaterialRequests", href: "/warehouse/material-requests", icon: ClipboardList, permissions: ["warehouse.material_requests.read", "warehouse.material_requests.read_own"] },
+      { title: "nav.warehouseUnidentifiedParts", href: "/warehouse/unidentified-parts", icon: PackageSearch, permission: "warehouse.unidentified_parts.manage" },
       { title: "nav.warehousePurchaseInvoices", href: "/warehouse/purchase-invoices", icon: Receipt, permission: "warehouse.purchase_invoices.read" },
       { title: "nav.warehouseTransfers", href: "/warehouse/transfers", icon: ArrowLeftRight, permission: "warehouse.transfers.read" },
       { title: "nav.warehouseReturns", href: "/warehouse/returns", icon: Undo2, permission: "warehouse.returns.read" },
@@ -412,6 +415,7 @@ const navigation: NavItem[] = [
     icon: Banknote,
     separator: true,
     children: [
+      { title: "nav.cashboxMyBox", href: "/cashbox/my-box", icon: WalletCards, permission: "cashbox.my_box.read" },
       { title: "nav.cashboxBoxes", href: "/cashbox", icon: Wallet, permission: "cashbox.boxes.read" },
       { title: "nav.cashboxTransactions", href: "/cashbox/transactions", icon: ArrowLeftRight, permission: "cashbox.transactions.read" },
       { title: "nav.cashboxCounts", href: "/cashbox/counts", icon: ClipboardCheck, permission: "cashbox.counts.read" },
@@ -586,6 +590,7 @@ export function Sidebar() {
         "/cashbox/transactions",
         "/cashbox/counts",
         "/cashbox/currencies",
+        "/cashbox/my-box",
       ];
 
       // If current path is a known sub-route, don't match parent

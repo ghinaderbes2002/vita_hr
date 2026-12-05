@@ -1,5 +1,6 @@
 import type { AmputationCause } from "./clinic-prosthetics";
 import type { MaterialRequestStatus } from "./warehouse-operations";
+import type { ComponentUnidentifiedPart } from "./warehouse-unidentified-parts";
 import { apiClient } from "./client";
 import { toUploadableImage } from "@/lib/utils/heic";
 
@@ -356,6 +357,13 @@ export interface OrthoticsComponent {
   warehouseItem?: { name?: string | null; nameAr?: string | null; partCode?: string | null } | null;
   /** The material request opened for it automatically; null when none was opened. */
   materialRequest?: { materialRequestId: string; status: MaterialRequestStatus } | null;
+  /**
+   * A free-text part whose code matched no warehouse item: it waits for the
+   * warehouse keeper. null when the part came from the warehouse (or its code
+   * matched an item). Once linked or defined, warehouseItemId and the material
+   * request are filled on the part as for a picked one.
+   */
+  unidentifiedPart?: ComponentUnidentifiedPart | null;
   addedAt?: string | null;
   addedBy?: string | null;
   addedByName?: string | null;
@@ -372,6 +380,8 @@ export interface AddOrthoticsComponentDto {
   partName?: string;
   supplier?: string;
   sourceLocation?: "WAREHOUSE" | "EXTERNAL";
+  /** A note for the warehouse keeper on a free-text part. */
+  note?: string;
 }
 
 const unwrap = (data: { data?: unknown } | unknown) =>

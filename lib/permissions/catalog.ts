@@ -460,6 +460,10 @@ export const PERMISSIONS = {
     /** اعتماد + رفض + صرف */
     APPROVE:  "warehouse.material_requests.approve",
   },
+  /** Free-text clinic parts whose code matched no item: link, define as a new item, or reject. */
+  WAREHOUSE_UNIDENTIFIED_PARTS: {
+    MANAGE: "warehouse.unidentified_parts.manage",
+  },
   WAREHOUSE_CURRENCIES: {
     READ:   "warehouse.currencies.read",
     MANAGE: "warehouse.currencies.manage",
@@ -526,6 +530,8 @@ export const PERMISSIONS = {
   /** الصندوق النقدي: صناديق وعملات وحركات (صرف، قبض، تسليم، تعبئة) وجرد. */
   CASHBOX: {
     BOXES_READ:          "cashbox.boxes.read",
+    /** «صندوقي»: الصندوق الذي يكون الموظف أمينه فقط — لا يرى غيره. */
+    MY_BOX_READ:         "cashbox.my_box.read",
     /** إنشاء وتعديل الصناديق والعملات وتعيين الرئيسي. */
     BOXES_MANAGE:        "cashbox.boxes.manage",
     TRANSACTIONS_READ:   "cashbox.transactions.read",

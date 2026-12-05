@@ -31,6 +31,7 @@ export const SURVEY_DEPARTMENT_LABEL: Record<SurveyDepartment, string> = {
   PROSTHETICS: "الأطراف الصناعية",
   PODIATRY: "طب الأقدام",
   PHYSIO: "العلاج الفيزيائي",
+  ORTHOTICS: "المقومات",
 };
 
 const GENDER_LABEL: Record<SurveyGender, string> = { MALE: "ذكر", FEMALE: "أنثى" };
@@ -102,6 +103,8 @@ const DEPARTMENT_RATINGS: Record<SurveyDepartment, RatingKey[]> = {
   PROSTHETICS: ["measurementAccuracyRating", "movementEaseRating"],
   PODIATRY: ["medicalRecommendationRating", "insoleComfortRating"],
   PHYSIO: ["exerciseQualityRating", "mobilityImprovementRating"],
+  // The five shared questions only.
+  ORTHOTICS: [],
 };
 
 /**
@@ -174,6 +177,10 @@ const PAPER_FORM: Partial<Record<SurveyDepartment, PaperForm>> = {
       mobilityImprovementRating: "مدى تحسن حركتك ومقدار شعورك بالراحة بعد اتمام جميع جلساتك",
     },
   },
+  ORTHOTICS: {
+    order: ["staffExplanationRating", "specialistCareRating", "waitingAreaRating", "waitingDurationRating"],
+    labels: PAPER_COMMON_LABEL,
+  },
 };
 
 /** معنى طرفي السلّم كما في الاستمارة: [5، 1]. */
@@ -212,6 +219,7 @@ const DEPARTMENT_BADGE: Record<SurveyDepartment, string> = {
   PROSTHETICS: "bg-indigo-100 text-indigo-800",
   PODIATRY: "bg-amber-100 text-amber-800",
   PHYSIO: "bg-emerald-100 text-emerald-800",
+  ORTHOTICS: "bg-sky-100 text-sky-800",
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

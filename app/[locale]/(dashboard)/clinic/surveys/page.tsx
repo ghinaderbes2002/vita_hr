@@ -48,6 +48,7 @@ function SurveyStatsStrip({ params }: { params: PatientSurveyStatsParams }) {
     { label: SURVEY_DEPARTMENT_LABEL.PROSTHETICS, n: s.byDepartment.prosthetics },
     { label: SURVEY_DEPARTMENT_LABEL.PODIATRY, n: s.byDepartment.podiatry },
     { label: SURVEY_DEPARTMENT_LABEL.PHYSIO, n: s.byDepartment.physio },
+    { label: SURVEY_DEPARTMENT_LABEL.ORTHOTICS, n: s.byDepartment.orthotics },
   ];
   return (
     <Card>

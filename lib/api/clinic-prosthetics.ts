@@ -1,6 +1,7 @@
 import { apiClient } from "./client";
 import { toUploadableImage } from "@/lib/utils/heic";
 import type { MaterialRequestStatus } from "./warehouse-operations";
+import type { ComponentUnidentifiedPart } from "./warehouse-unidentified-parts";
 
 export type AmputationType = "UPPER" | "LOWER" | "BOTH";
 export type AmputationSide = "RIGHT" | "LEFT" | "BILATERAL";
@@ -398,8 +399,8 @@ export interface CaseComponent {
   sourceLocation?: string | null;
   reason?: string | null;
   matchedInInventory?: boolean;
-  // Inventory part-request the backend creates/links for this component and
-  // returns inline with GET /components. null → the component was saved without
+  // Old parts only, for display: the clinic-inventory part request from before
+  // free-text parts went to the warehouse keeper. Inline with GET /components. null → the component was saved without
   // a matching inventory item (scenario 2); undefined → old data from before the
   // backend embedded the request.
   inventoryRequest?: {
@@ -415,6 +416,13 @@ export interface CaseComponent {
   warehouseItem?: { name?: string | null; nameAr?: string | null; partCode?: string | null } | null;
   /** The material request opened for it automatically; null when none was opened. */
   materialRequest?: { materialRequestId: string; status: MaterialRequestStatus } | null;
+  /**
+   * A free-text part whose code matched no warehouse item: it waits for the
+   * warehouse keeper. null when the part came from the warehouse (or its code
+   * matched an item). Once linked or defined, warehouseItemId and the material
+   * request are filled on the part as for a picked one.
+   */
+  unidentifiedPart?: ComponentUnidentifiedPart | null;
   // legacy fields (kept for backward compat with old saved data)
   source?: ComponentSource;
   code?: string | null;
@@ -438,6 +446,7 @@ export interface AddComponentDto {
   partName?: string;
   supplier?: string;
   sourceLocation?: "WAREHOUSE" | "EXTERNAL" | "PATIENT_OWNED" | "OTHER";
+  /** A note for the warehouse keeper on a free-text part. */
   reason?: string;
 }
 
