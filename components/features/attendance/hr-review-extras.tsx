@@ -77,7 +77,7 @@ export function HrReviewExtras({
           <div className="grid gap-2 sm:grid-cols-2">
             <label className={option(value.deductFrom === "TIME")}>
               <input type="radio" className="accent-amber-600" checked={value.deductFrom === "TIME"} onChange={() => set({ deductFrom: "TIME" })} />
-              خصم الوقت (كما سابقاً)
+              الخصم من الراتب (الأولوية)
             </label>
             <label className={option(value.deductFrom === "ANNUAL_LEAVE", leaveDisabled)}>
               <input

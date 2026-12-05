@@ -238,6 +238,17 @@ export function LeaveRequestForm({ onSubmit, onHourlySubmit, initialData, isLoad
     ? selectedBalance.remainingDays - totalDaysPreview
     : null;
 
+  // Earliest date the calendars offer. Annual leave can't be taken for a day
+  // already gone — today at the earliest; a missed day goes through an absence
+  // justification instead. Other types keep the 7-day look-back.
+  const earliestStart = (() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    if (!isAnnualLeave) d.setDate(d.getDate() - 7);
+    return d;
+  })();
+  const annualInPast = isAnnualLeave && !!watchedStartDate && watchedStartDate < earliestStart && !initialData;
+
   // تلميح نافذة التقديم
   const submissionWindowHint = (() => {
     if (!selectedLeaveType) return null;
@@ -254,8 +265,11 @@ export function LeaveRequestForm({ onSubmit, onHourlySubmit, initialData, isLoad
       if (totalDaysPreview && totalDaysPreview > 4) {
         return "الإجازة تتجاوز 4 أيام — يجب التقديم قبل 7 أيام على الأقل ولا يجوز استرجاعياً";
       }
-      if (isHourlyType || isHalfDayRequest) {
+      if (isHourlyType || (isHalfDayRequest && !isAnnualLeave)) {
         return "يمكن التقديم مسبقاً أو استرجاعياً حتى 7 أيام";
+      }
+      if (isAnnualLeave) {
+        return "تُؤخذ الإجازة السنوية قبل موعدها حصراً أو في اليوم نفسه، بعد موافقة المدير المباشر حصراً — وإلا يتحوّل الغياب إلى تبرير، مع أولوية الخصم من الراتب · إذا تجاوزت 4 أيام → 7 أيام إشعار مسبق إلزامي";
       }
       return "يمكن التقديم مسبقاً أو استرجاعياً حتى 7 أيام · إذا تجاوزت 4 أيام → 7 أيام إشعار مسبق إلزامي";
     }
@@ -286,6 +300,11 @@ export function LeaveRequestForm({ onSubmit, onHourlySubmit, initialData, isLoad
   })();
 
   const handleSubmit = async (data: FormData) => {
+    // A start picked before switching the type to annual can still be in the past.
+    if (annualInPast) {
+      form.setError("startDate", { message: "لا تُؤخذ الإجازة السنوية عن يوم مضى — يتحوّل الغياب إلى تبرير من «تنبيهاتي»" });
+      return;
+    }
     if (isHourlyType) {
       if (!data.date) {
         form.setError("date", { message: "التاريخ مطلوب" });
@@ -570,7 +589,7 @@ export function LeaveRequestForm({ onSubmit, onHourlySubmit, initialData, isLoad
                           field.onChange(d);
                           if (isHalfDayRequest && d) form.setValue("endDate", d);
                         }}
-                        disabled={(date) => { const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - 7); return date < d; }}
+                        disabled={(date) => date < earliestStart}
                         initialFocus
                       />
                     </PopoverContent>
@@ -613,7 +632,7 @@ export function LeaveRequestForm({ onSubmit, onHourlySubmit, initialData, isLoad
                               minDate.setHours(0, 0, 0, 0);
                               return date < minDate;
                             }
-                            const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - 7); return date < d;
+                            return date < earliestStart;
                           }}
                           defaultMonth={isAnnualLeave && watchedStartDate ? watchedStartDate : undefined}
                           initialFocus
