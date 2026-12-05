@@ -448,11 +448,7 @@ function CashCountForm({ defaultBoxId, onDone }: { defaultBoxId?: string; onDone
 // ── "New transaction" button ─────────────────────────────────────────────────
 
 /** A button opening the four transaction kinds, each in its own dialog. */
-export function NewTransactionMenu({ defaultBoxId, boxType }: {
-  defaultBoxId?: string;
-  /** On a box's own page: a main box neither hands over nor gets refilled. */
-  boxType?: CashBoxType;
-}) {
+export function NewTransactionMenu({ defaultBoxId }: { defaultBoxId?: string }) {
   const t = useTranslations("cashbox");
   const { hasPermission, isAdmin } = usePermissions();
   const canCreate = isAdmin() || hasPermission(PERMISSIONS.CASHBOX.TRANSACTIONS_CREATE);
@@ -461,9 +457,9 @@ export function NewTransactionMenu({ defaultBoxId, boxType }: {
   const [type, setType] = useState<CashTransactionType | null>(null);
   const kinds: CashTransactionType[] = [
     ...(canDeposit ? ["DEPOSIT" as const] : []),
-    ...(canCreate
-      ? (boxType === "MAIN" ? ["DISBURSEMENT", "RECEIPT"] as const : ["DISBURSEMENT", "RECEIPT", "HANDOVER", "REFILL"] as const)
-      : []),
+    // Handover and refill always run between a sub box and the main box, so
+    // they are offered on the main box's page too (the sub box is picked there).
+    ...(canCreate ? ["DISBURSEMENT", "RECEIPT", "HANDOVER", "REFILL"] as const : []),
   ];
   if (kinds.length === 0) return null;
   return (
