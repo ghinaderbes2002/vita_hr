@@ -455,9 +455,11 @@ export default function PatientProfilePage() {
                 <p className="font-medium break-all">{appAccount.username}</p>
               </div>
               <div className="rounded-lg border p-3">
-                <p className="text-xs text-muted-foreground mb-1">كلمة المرور</p>
-                {/* Fixed for every account the backend creates. */}
+                <p className="text-xs text-muted-foreground mb-1">كلمة المرور الأولية</p>
+                {/* What the backend sets when it creates the account. The real password
+                    is never readable, so once changed from «حسابات التطبيق» this is stale. */}
                 <p className="font-mono font-medium">00000000</p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">ما لم تُغيَّر من «حسابات التطبيق»</p>
               </div>
               <div className="rounded-lg border p-3">
                 <p className="text-xs text-muted-foreground mb-1">الحالة</p>

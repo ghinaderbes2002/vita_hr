@@ -62,6 +62,9 @@ export default function PhysioListPage() {
   const [awaitingOnly, setAwaitingOnly] = useState(false);
   // Cases whose doctor opinion is still empty — filtered by the API.
   const [pendingDoctorOnly, setPendingDoctorOnly] = useState(false);
+  // Treatment-plan state, as the «حالة الخطة» column shows it. Filtered here,
+  // so the list loads whole while it is set.
+  const [planFilter, setPlanFilter] = useState<"all" | "ACTIVE" | "INACTIVE" | "NONE">("all");
 
   const { hasPermission, hasRole, isAdmin } = usePermissions();
   const { data: myEmployee, isLoading: meLoading } = useMyEmployee();
@@ -96,7 +99,7 @@ export default function PhysioListPage() {
   // path already uses; the backend accepts neither a search nor a therapist filter.
   // 100 is the server's ceiling for `limit` — asking for more is a 400.
   const trimmedSearch = search.trim();
-  const clientPaged = shouldFilter || !!trimmedSearch;
+  const clientPaged = shouldFilter || !!trimmedSearch || planFilter !== "all";
   // Nothing is asked before the profile lands: until then the job title is
   // unknown, so `shouldFilter` reads true for everyone. Firing anyway asked for
   // the wrong page size and then repeated the request once the profile arrived,
@@ -120,6 +123,10 @@ export default function PhysioListPage() {
     if (shouldFilter && !isMyCase(c)) return false;
     // Guard in case the API ignores the param: a row it marks as reviewed drops out.
     if (pendingDoctorOnly && c.pendingDoctorReview === false) return false;
+    if (planFilter !== "all") {
+      const plan = c.treatmentPlan?.status === "ACTIVE" ? "ACTIVE" : c.treatmentPlan?.status === "INACTIVE" ? "INACTIVE" : "NONE";
+      if (plan !== planFilter) return false;
+    }
     if (!search) return true;
     const q = search.toLowerCase();
     const name = c.patient ? `${c.patient.firstName} ${c.patient.lastName}`.toLowerCase() : "";
@@ -193,6 +200,17 @@ export default function PhysioListPage() {
             {STATUS_VALUES.map((v) => (
               <SelectItem key={v} value={v}>{t(`statuses.${v}`)}</SelectItem>
             ))}
+          </SelectContent>
+        </Select>
+        <Select value={planFilter} onValueChange={(v) => { setPlanFilter(v as typeof planFilter); setPage(1); }}>
+          <SelectTrigger className="w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل حالات الخطة</SelectItem>
+            <SelectItem value="ACTIVE">خطة نشطة</SelectItem>
+            <SelectItem value="INACTIVE">خطة غير نشطة</SelectItem>
+            <SelectItem value="NONE">بلا خطة</SelectItem>
           </SelectContent>
         </Select>
         {canAssign && (
