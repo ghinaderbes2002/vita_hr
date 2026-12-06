@@ -2,10 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import {
-  cashboxApi, CashTransactionType, CashTxStatus, CreateCashBoxDto, CreateCashCountDto, DepositDto, DisbursementDto,
+  cashboxApi, CashBoxName, CashTransactionType, CashTxStatus, CreateCashBoxDto, CreateCashCountDto, DepositDto, DisbursementDto,
   HandoverDto, ReceiptDto, RefillDto, UpdateCashBoxDto,
 } from "@/lib/api/cashbox";
 import { apiErrorMessage } from "@/lib/api/api-errors";
+import { usePermissions } from "@/lib/hooks/use-permissions";
+import { PERMISSIONS } from "@/lib/permissions/catalog";
 
 const K = {
   currencies: "cashbox-currencies",
@@ -46,8 +48,43 @@ export function useCreateCashCurrency() {
 }
 
 // ── Boxes ──
-export function useCashBoxes() {
-  return useQuery({ queryKey: [K.boxes], queryFn: cashboxApi.getBoxes });
+export function useCashBoxes(enabled = true) {
+  return useQuery({ queryKey: [K.boxes], queryFn: cashboxApi.getBoxes, enabled });
+}
+/** The boxes the signed-in employee keeps, id and name. */
+export function useMyCashBoxNames(enabled = true) {
+  return useQuery({ queryKey: [K.boxes, "mine", "names"], queryFn: cashboxApi.getMyBoxNames, enabled });
+}
+
+/**
+ * The boxes a box dropdown offers: every box, by name, to anyone who records
+ * transactions or counts — GET /cashbox/boxes/names, which doesn't open the
+ * boxes page (that stays cashbox.boxes.read). Until the API has that route:
+ * every box for cashbox.boxes.read, else the boxes this employee keeps.
+ * `alwaysId` — the box whose page the dialog was opened from — is always kept.
+ */
+export function useCashBoxOptions(alwaysId?: string) {
+  const { hasPermission, isAdmin } = usePermissions();
+  const all = isAdmin() || hasPermission(PERMISSIONS.CASHBOX.BOXES_READ);
+  const mine = hasPermission(PERMISSIONS.CASHBOX.MY_BOX_READ);
+  const namesAllQ = useQuery({ queryKey: [K.boxes, "names"], queryFn: cashboxApi.getAllBoxNames });
+  const hasNamesRoute = Array.isArray(namesAllQ.data);
+  const allQ = useCashBoxes(all);
+  const namesQ = useMyCashBoxNames(!hasNamesRoute && namesAllQ.isFetched && !all && mine);
+  const pageBox = useCashBox(alwaysId ?? "");
+  const list: CashBoxName[] = hasNamesRoute
+    ? namesAllQ.data!
+    : all ? allQ.data ?? [] : namesQ.data ?? [];
+  const options = pageBox.data && !list.some((b) => b.id === pageBox.data!.id)
+    ? [pageBox.data, ...list]
+    : list;
+  return {
+    options,
+    /** Whether the list holds every box, so a missing main box really is missing. */
+    seesAll: hasNamesRoute || all,
+    /** Boxes with their type, to tell main from sub. */
+    allBoxes: hasNamesRoute ? namesAllQ.data! : allQ.data ?? [],
+  };
 }
 export function useMyCashBoxes(enabled = true) {
   return useQuery({ queryKey: [K.boxes, "mine"], queryFn: cashboxApi.getMyBoxes, enabled });

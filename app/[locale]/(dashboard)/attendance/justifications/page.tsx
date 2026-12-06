@@ -1,5 +1,6 @@
 "use client";
 
+import { LinkedLeaveRequestNotice } from "@/components/features/attendance/linked-leave-request";
 import { HrReviewExtras, EMPTY_HR_EXTRAS, hrExtrasToDto, useHrExtrasBlocked, type HrReviewExtrasValue } from "@/components/features/attendance/hr-review-extras";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -31,7 +32,8 @@ import { useAuthStore } from "@/lib/stores/auth-store";
 import { useMyEmployee } from "@/lib/hooks/use-employees";
 import { AttendanceJustification, JustificationStatus, HrDecision } from "@/lib/api/attendance-justifications";
 import { usePermissions } from "@/lib/hooks/use-permissions";
-import { formatDate } from "@/lib/utils/date";
+import { formatDate } from "@/lib/utils/date";
+
 import { useJobTitleCodes } from "@/lib/hooks/use-job-title-codes";
 
 const STATUS_CLASSES: Record<string, string> = {
@@ -286,6 +288,12 @@ export default function JustificationsPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            {selectedItem?.leaveRequest && (
+              <LinkedLeaveRequestNotice
+                request={selectedItem.leaveRequest}
+                title="الموظف قدّم طلب إجازة عن هذا اليوم ولم يُوافَق عليه في وقته"
+              />
+            )}
             {showApprovalChoice && (
               <div className="space-y-2">
                 <Label>{t("attendance.approveDecisionLabel")}</Label>

@@ -1,3 +1,4 @@
+import type { LinkedLeaveRequest } from "./attendance-alerts";
 import { apiClient } from "./client";
 
 export type JustificationType = "SICK" | "EMERGENCY" | "OFFICIAL_MISSION" | "TRANSPORTATION" | "OTHER";
@@ -48,6 +49,8 @@ export interface AttendanceJustification {
   hrReviewedAt?: string;
   deductionApplied?: boolean;
   deductionMinutes?: number;
+  /** The pending leave request the employee pointed to; null when none was sent. */
+  leaveRequest?: LinkedLeaveRequest | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -58,6 +61,8 @@ export interface CreateJustificationData {
   descriptionAr: string;
   descriptionEn?: string;
   attachmentUrl?: string;
+  /** From the ABSENT alert's pendingLeaveRequest: "I asked for leave that day". */
+  leaveRequestId?: string;
 }
 
 export interface ReviewJustificationData {

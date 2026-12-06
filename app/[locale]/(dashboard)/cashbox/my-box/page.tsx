@@ -26,6 +26,10 @@ export default function MyCashBoxPage() {
 function MyCashBox() {
   const { data: boxes = [], isLoading, isError } = useMyCashBoxes();
   const [picked, setPicked] = useState("");
+  // ?search=CB-… from a notification: open on that transaction.
+  const [reference] = useState(() =>
+    typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("search") ?? "",
+  );
   const boxId = boxes.some((b) => b.id === picked) ? picked : boxes[0]?.id ?? "";
 
   if (isLoading) return <Skeleton className="h-64 w-full rounded-xl" />;
@@ -57,5 +61,5 @@ function MyCashBox() {
     </Select>
   ) : <></>;
 
-  return <CashBoxDetailsView key={boxId} boxId={boxId} ownBox header={header} />;
+  return <CashBoxDetailsView key={boxId} boxId={boxId} ownBox header={header} initialReference={reference} />;
 }

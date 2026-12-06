@@ -302,6 +302,7 @@
     "qrTitle": "Link code",
     "linked": "The number is linked and working",
     "waitingQr": "Waiting for a QR code from the server...",
+    "generatingQr": "Generating a new QR code — this can take a few seconds...",
     "step1": "Open WhatsApp on the company phone",
     "step2": "Settings → Linked devices",
     "step3": "Link a device",

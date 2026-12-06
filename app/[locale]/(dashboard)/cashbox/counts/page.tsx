@@ -9,7 +9,7 @@ import { Pagination } from "@/components/shared/pagination";
 import { ActionGuard } from "@/components/permissions/action-guard";
 import { PageGuard } from "@/components/permissions/page-guard";
 import { PERMISSIONS } from "@/lib/permissions/catalog";
-import { useCashBoxes, useCashCounts } from "@/lib/hooks/use-cashbox";
+import { useCashBoxOptions, useCashCounts } from "@/lib/hooks/use-cashbox";
 import { ALL, OptionSelect } from "@/components/features/warehouse/shared";
 import { CountsTable } from "@/components/features/cashbox/cashbox-shared";
 import { CashCountDialog } from "@/components/features/cashbox/cashbox-dialogs";
@@ -26,7 +26,8 @@ export default function CashCountsPage() {
 
 function CashCountsContent() {
   const t = useTranslations("cashbox");
-  const { data: boxes = [] } = useCashBoxes();
+  // Every box for finance (cashbox.boxes.read); a custodian sees only their own.
+  const { options: boxes } = useCashBoxOptions();
   const [boxId, setBoxId] = useState(ALL);
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);

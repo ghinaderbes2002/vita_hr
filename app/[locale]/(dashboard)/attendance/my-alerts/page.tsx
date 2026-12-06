@@ -1,5 +1,6 @@
 "use client";
 
+import { LinkedLeaveRequestNotice } from "@/components/features/attendance/linked-leave-request";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -120,6 +121,8 @@ export default function MyAlertsPage() {
       alertId: selectedAlert.id,
       justificationType: justType,
       descriptionAr: descAr.trim(),
+      // The leave the employee asked for that day, so HR sees it with the justification.
+      ...(selectedAlert.pendingLeaveRequest ? { leaveRequestId: selectedAlert.pendingLeaveRequest.id } : {}),
     });
     setJustifyDialogOpen(false);
     setSelectedAlert(null);
@@ -209,6 +212,12 @@ export default function MyAlertsPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            {selectedAlert?.pendingLeaveRequest && (
+              <LinkedLeaveRequestNotice
+                request={selectedAlert.pendingLeaveRequest}
+                title="لديك طلب إجازة عن هذا اليوم لم يُوافَق عليه بعد — سيُرفق مع التبرير"
+              />
+            )}
             <div className="space-y-2">
               <Label>{t("attendance.submitJustification.typeLabel")}</Label>
               <Select value={justType} onValueChange={(v) => setJustType(v as JustificationType)}>

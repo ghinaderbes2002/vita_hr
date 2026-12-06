@@ -3,6 +3,7 @@
 // One attendance justification in full: the alert it answers, what the employee
 // wrote, the attachment, and every review step — plus the review actions, so a
 // reviewer never has to go back to the list to act.
+import { LinkedLeaveRequestNotice } from "@/components/features/attendance/linked-leave-request";
 import { HrReviewExtras, EMPTY_HR_EXTRAS, hrExtrasToDto, useHrExtrasBlocked, type HrReviewExtrasValue } from "@/components/features/attendance/hr-review-extras";
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -227,6 +228,13 @@ export default function JustificationDetailPage() {
               <p className="mb-1 text-sm text-muted-foreground">{t("attendance.alertFields.description")}</p>
               <p className="whitespace-pre-wrap text-sm">{item.descriptionAr || "—"}</p>
             </div>
+            {item.leaveRequest && (
+              <LinkedLeaveRequestNotice
+                className="my-2"
+                request={item.leaveRequest}
+                title="الموظف قدّم طلب إجازة عن هذا اليوم ولم يُوافَق عليه في وقته"
+              />
+            )}
             {item.attachmentUrl && (
               <Row label={t("attendance.justificationAttachment")}>
                 <a

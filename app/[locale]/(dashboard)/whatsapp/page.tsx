@@ -33,6 +33,9 @@ function WhatsappContent() {
   const t = useTranslations("whatsapp");
   const qc = useQueryClient();
   const [confirmLogout, setConfirmLogout] = useState(false);
+  // Right after a logout the server takes a few seconds to bring up a new QR;
+  // until then the page says it's coming instead of "session ended" again.
+  const [awaitingNewQr, setAwaitingNewQr] = useState(false);
 
   // While unlinked, both are polled so the page flips to "connected" by itself after the scan.
   const status = useQuery({
@@ -55,13 +58,16 @@ function WhatsappContent() {
   // Signed out by WhatsApp (e.g. the linked device was removed from the phone):
   // the server keeps a dead session, won't reconnect on its own and has no QR
   // to offer. Only a logout clears it and brings a fresh code.
-  const stuck = status.isSuccess && !connected && !status.data?.hasQrPending && qr.isSuccess && !qr.data;
+  const stuck = !awaitingNewQr && status.isSuccess && !connected && !status.data?.hasQrPending && qr.isSuccess && !qr.data;
 
   const logout = useMutation({
     mutationFn: whatsappApi.logout,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [KEY] });
       toast.success(t("loggedOut"));
+      // Give the new code up to a minute before calling the session stuck again.
+      setAwaitingNewQr(true);
+      setTimeout(() => setAwaitingNewQr(false), 60_000);
     },
     onError: (e: unknown) => toast.error(apiErrorMessage(e, t("error"))),
   });
@@ -142,7 +148,7 @@ function WhatsappContent() {
                   ) : (
                     <div className="flex flex-col items-center gap-2 px-4 text-center text-sm text-muted-foreground">
                       <Loader2 className="h-6 w-6 animate-spin" />
-                      {t("waitingQr")}
+                      {awaitingNewQr ? t("generatingQr") : t("waitingQr")}
                     </div>
                   )}
                 </div>

@@ -5,7 +5,9 @@ import { DateRangeFilter, EMPTY_DATE_FILTER, dateFilterParams, type DateFilterVa
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowRight, ClipboardCheck, User } from "lucide-react";
+import { ArrowRight, ClipboardCheck, Search, User, X } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -31,8 +33,14 @@ const LIMIT = 20;
  * transactions / counts permissions.
  */
 export function CashBoxDetailsView({
-  boxId: id, ownBox = false, header,
-}: { boxId: string; ownBox?: boolean; header?: ReactNode }) {
+  boxId: id, ownBox = false, header, initialReference = "",
+}: {
+  boxId: string;
+  ownBox?: boolean;
+  header?: ReactNode;
+  /** A reference number (CB-…) to open the transactions filtered on, e.g. from a notification. */
+  initialReference?: string;
+}) {
   const t = useTranslations("cashbox");
   const locale = useLocale();
   const custodianName = useCustodianName();
@@ -44,6 +52,9 @@ export function CashBoxDetailsView({
   const [txType, setTxType] = useState(ALL);
   const [txPage, setTxPage] = useState(1);
   const [txDates, setTxDates] = useState<DateFilterValue>(EMPTY_DATE_FILTER);
+  const [txReason, setTxReason] = useState("");
+  const [txReference, setTxReference] = useState(initialReference);
+  const debouncedReason = useDebouncedValue(txReason.trim(), 350);
   const [countsPage, setCountsPage] = useState(1);
   const [countOpen, setCountOpen] = useState(false);
 
@@ -51,6 +62,8 @@ export function CashBoxDetailsView({
     cashBoxId: id,
     transactionType: txType !== ALL ? (txType as CashTransactionType) : undefined,
     ...dateFilterParams(txDates),
+    ...(debouncedReason ? { reason: debouncedReason } : {}),
+    ...(txReference ? { search: txReference } : {}),
     page: txPage,
     limit: LIMIT,
   });
@@ -112,6 +125,25 @@ export function CashBoxDetailsView({
                 className="w-48"
               />
               <DateRangeFilter value={txDates} onChange={(v) => { setTxDates(v); setTxPage(1); }} />
+              {txReference && (
+                <button
+                  type="button"
+                  onClick={() => { setTxReference(""); setTxPage(1); }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border bg-muted/40 px-3 text-sm"
+                >
+                  <span className="font-mono" dir="ltr">{txReference}</span>
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+              <div className="relative w-56">
+                <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={txReason}
+                  onChange={(e) => { setTxReason(e.target.value); setTxPage(1); }}
+                  placeholder="ابحث في السبب…"
+                  className="ps-9"
+                />
+              </div>
             </div>
             <TransactionsTable transactions={txData?.items ?? []} isLoading={txLoading} showBox={false} viewBoxId={box.id} />
             {(txData?.totalPages ?? 1) > 1 && (

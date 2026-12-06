@@ -1,14 +1,18 @@
 "use client";
 
 import { CashTxActions, CashTxStatusBadge } from "./cash-tx-status";
+import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, PiggyBank, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Paperclip, PiggyBank, Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { EmptyState } from "@/components/shared/empty-state";
+import {
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
 import { useEmployeesBasicList } from "@/lib/hooks/use-employees";
 import { useCashBalances } from "@/lib/hooks/use-cashbox";
 import type { CashBox, CashBoxType, CashCount, CashTransaction, CashTransactionType } from "@/lib/api/cashbox";
@@ -89,7 +93,11 @@ export function BoxBalances({ boxId, className }: { boxId: string; className?: s
 function Counterpart({ tx, viewBoxId }: { tx: CashTransaction; viewBoxId?: string }) {
   const t = useTranslations("cashbox");
   const nameOf = useEmployeeName();
-  if (tx.transactionType === "DISBURSEMENT") return <>{nameOf(tx.targetEmployeeId)}</>;
+  if (tx.transactionType === "DISBURSEMENT") {
+    if (tx.isGeneralExpense) return <span className="text-muted-foreground">مصروفات عامة</span>;
+    if (tx.customerId || tx.customer) return <ClientName customerId={tx.customerId} customer={tx.customer} />;
+    return <>{nameOf(tx.targetEmployeeId)}</>;
+  }
   // Cash from outside the system: no one to name.
   if (tx.transactionType === "DEPOSIT") return <span className="text-muted-foreground">{t("depositSource")}</span>;
   if (tx.transactionType === "RECEIPT") {
@@ -117,7 +125,10 @@ export function TransactionsTable({
   // A snapshot, or "—" while that side hasn't happened yet (pending).
   const money = (v: number | null | undefined, code?: string) => (v == null ? "—" : fmt.money(v, code));
   const betweenBoxes = (tx: CashTransaction) => tx.transactionType === "HANDOVER" || tx.transactionType === "REFILL";
+  // A row opens the transaction's full details.
+  const [opened, setOpened] = useState<CashTransaction | null>(null);
   return (
+    <>
     <div className="overflow-x-auto rounded-md border">
       <Table>
         <TableHeader>
@@ -152,7 +163,7 @@ export function TransactionsTable({
             </TableRow>
           ) : (
             transactions.map((tx) => (
-              <TableRow key={tx.id}>
+              <TableRow key={tx.id} className="cursor-pointer" onClick={() => setOpened(tx)}>
                 <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{fmt.dateTime(tx.createdAt)}</TableCell>
                 <TableCell><TxTypeBadge type={tx.transactionType} /></TableCell>
                 {showBox && <TableCell className="text-sm">{tx.cashBox?.name ?? "—"}</TableCell>}
@@ -167,8 +178,9 @@ export function TransactionsTable({
                   const otherName = (viewingOther ? tx.cashBox?.name : tx.relatedCashBox?.name) ?? t("mainBox");
                   return (
                     <TableCell key={when} className="whitespace-nowrap text-sm tabular-nums text-muted-foreground">
-                      {money(own, tx.currency?.code)}
-                      {betweenBoxes(tx) && (
+                      {own == null ? <NoBalanceYet tx={tx} /> : money(own, tx.currency?.code)}
+                      {/* A sub box's own page doesn't show the main box's balance. */}
+                      {betweenBoxes(tx) && !(viewBoxId && viewBoxId === tx.cashBoxId) && (
                         <p className="text-[11px]">{otherName}: {money(other, tx.currency?.code)}</p>
                       )}
                     </TableCell>
@@ -176,6 +188,7 @@ export function TransactionsTable({
                 })}
                 <TableCell className="text-sm"><Counterpart tx={tx} viewBoxId={viewBoxId} /></TableCell>
                 <TableCell className="max-w-64 truncate text-sm text-muted-foreground" title={tx.reason ?? undefined}>
+                  {tx.attachmentUrl && <Paperclip className="me-1 inline h-3.5 w-3.5" aria-label="مرفق" />}
                   {tx.reason || "—"}
                 </TableCell>
                 <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground" dir="ltr">
@@ -187,13 +200,114 @@ export function TransactionsTable({
                     <p className="mt-0.5 text-[11px] text-muted-foreground">طلبها: {tx.requestedByName}</p>
                   )}
                 </TableCell>
-                <TableCell><CashTxActions tx={tx} /></TableCell>
+                {/* The action buttons act on their own, without opening the details. */}
+                <TableCell onClick={(e) => e.stopPropagation()}><CashTxActions tx={tx} /></TableCell>
               </TableRow>
             ))
           )}
         </TableBody>
       </Table>
     </div>
+    <TransactionDetailsDialog tx={opened} viewBoxId={viewBoxId} onClose={() => setOpened(null)} />
+    </>
+  );
+}
+
+/**
+ * Why a balance cell is empty: the money hasn't moved yet (waiting on the CEO or
+ * on the receiver), or never will (rejected / cancelled).
+ */
+function NoBalanceYet({ tx }: { tx: CashTransaction }) {
+  const status = tx.status ?? "COMPLETED";
+  const text = status === "PENDING_RECEIPT" ? "بعد تأكيد الاستلام"
+    : status === "PENDING_CEO_APPROVAL" ? "بعد موافقة المدير التنفيذي"
+    : status === "REJECTED" || status === "CANCELLED" ? "لم تُنفَّذ"
+    : "—";
+  return <span className="text-xs">{text}</span>;
+}
+
+function DetailRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b py-2 text-sm last:border-b-0">
+      <span className="shrink-0 text-muted-foreground">{label}</span>
+      <span className="text-end">{children}</span>
+    </div>
+  );
+}
+
+/** Everything about one transaction, opened from its row. */
+function TransactionDetailsDialog({
+  tx, viewBoxId, onClose,
+}: { tx: CashTransaction | null; viewBoxId?: string; onClose: () => void }) {
+  const t = useTranslations("cashbox");
+  const fmt = useWarehouseFormat();
+  const code = tx?.currency?.code;
+  const money = (v: number | null | undefined) => (v == null ? "—" : fmt.money(v, code));
+  const betweenBoxes = tx?.transactionType === "HANDOVER" || tx?.transactionType === "REFILL";
+  return (
+    <Dialog open={!!tx} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" dir="rtl">
+        {tx && (
+          <>
+            <DialogHeader>
+              <DialogTitle className="flex flex-wrap items-center gap-2">
+                <TxTypeBadge type={tx.transactionType} />
+                <span className="font-mono text-base" dir="ltr">{tx.referenceNumber ?? tx.id.slice(0, 8)}</span>
+              </DialogTitle>
+              <DialogDescription>{fmt.dateTime(tx.createdAt)}</DialogDescription>
+            </DialogHeader>
+
+            <div className="rounded-lg border bg-muted/30 px-4 py-3 text-center">
+              <p className="text-2xl font-bold tabular-nums">{fmt.money(tx.amount, code)}</p>
+              <div className="mt-1 flex justify-center"><CashTxStatusBadge tx={tx} /></div>
+            </div>
+
+            <div>
+              <DetailRow label={betweenBoxes ? t("fields.subBox") : t("fields.box")}>{tx.cashBox?.name ?? "—"}</DetailRow>
+              {betweenBoxes && <DetailRow label={t("mainBox")}>{tx.relatedCashBox?.name ?? t("mainBox")}</DetailRow>}
+              <DetailRow label={t("fields.counterpart")}><Counterpart tx={tx} viewBoxId={viewBoxId} /></DetailRow>
+              <DetailRow label="الرصيد قبل">{money(tx.balanceBefore)}</DetailRow>
+              <DetailRow label="الرصيد بعد">{money(tx.balanceAfter)}</DetailRow>
+              {/* The main box's balance is left out when looking from the sub box's own page. */}
+              {betweenBoxes && !(viewBoxId && viewBoxId === tx.cashBoxId) && (
+                <>
+                  <DetailRow label={`${tx.relatedCashBox?.name ?? t("mainBox")} — قبل`}>{money(tx.counterpartBalanceBefore)}</DetailRow>
+                  <DetailRow label={`${tx.relatedCashBox?.name ?? t("mainBox")} — بعد`}>{money(tx.counterpartBalanceAfter)}</DetailRow>
+                </>
+              )}
+              {tx.requestedByName && <DetailRow label="طلبها">{tx.requestedByName}</DetailRow>}
+              {tx.decidedByName && (
+                <DetailRow label="قرّر فيها">
+                  {tx.decidedByName}
+                  {tx.decidedAt && <span className="block text-xs text-muted-foreground">{fmt.dateTime(tx.decidedAt)}</span>}
+                </DetailRow>
+              )}
+              {tx.rejectReason && (
+                <DetailRow label="سبب الرفض"><span className="text-red-700">{tx.rejectReason}</span></DetailRow>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">{t("fields.reason")}</p>
+              <p className="whitespace-pre-wrap rounded-md border p-3 text-sm">{tx.reason || "—"}</p>
+            </div>
+
+            {tx.attachmentUrl && (
+              <a
+                href={tx.attachmentUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+              >
+                <Paperclip className="h-4 w-4" /> عرض المرفق
+              </a>
+            )}
+
+            <div className="flex justify-end"><CashTxActions tx={tx} /></div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -7,6 +7,14 @@ export type AlertSeverity = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
 export type AlertStatus = "OPEN" | "ACKNOWLEDGED" | "RESOLVED" | "DISMISSED";
 
+/** A leave request referred to from an absence alert or its justification. */
+export interface LinkedLeaveRequest {
+  id: string;
+  leaveTypeNameAr?: string | null;
+  createdAt: string;
+  status: string;
+}
+
 export interface AttendanceAlert {
   id: string;
   employeeId: string;
@@ -31,6 +39,11 @@ export interface AttendanceAlert {
   resolvedNotes?: string;
   /** سبب الإقفال بالعربي — مثلاً «تبرير معتمد من HR» أو «يوم عمل عن بُعد معتمد». */
   resolutionNotes?: string | null;
+  /**
+   * ABSENT only: a leave request still awaiting approval that covers this day
+   * (same-day annual leave the manager hadn't approved). null when none.
+   */
+  pendingLeaveRequest?: LinkedLeaveRequest | null;
   createdAt: string;
   updatedAt: string;
 }

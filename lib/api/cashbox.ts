@@ -22,6 +22,14 @@ export interface CashBox {
   createdAt?: string;
 }
 
+export interface CashBoxName {
+  id: string;
+  name: string;
+  /** Sent by /cashbox/boxes/names (every box), so the forms can tell main from sub. */
+  type?: CashBoxType;
+  isActive?: boolean;
+}
+
 export interface CashBalance {
   currency: CashCurrency;
   balance: number;
@@ -70,6 +78,8 @@ export interface CashTransaction {
   patientId?: string | null;
   customerId?: string | null;
   customer?: { id: string; name: string } | null;
+  /** A disbursement to general expenses: no employee or customer. */
+  isGeneralExpense?: boolean | null;
   createdByUserId?: string | null;
   /** Missing on an API without states — treated as COMPLETED. */
   status?: CashTxStatus;
@@ -86,6 +96,8 @@ export interface CashTransaction {
   balanceAfter?: number | null;
   counterpartBalanceBefore?: number | null;
   counterpartBalanceAfter?: number | null;
+  /** The optional document attached when it was recorded. */
+  attachmentUrl?: string | null;
   createdAt: string;
 }
 
@@ -133,9 +145,19 @@ interface MoveBase {
   currencyId: string;
   /** Required on every transaction. */
   reason: string;
+  /** Optional supporting document (receipt, invoice…), uploaded first via /api/upload. */
+  attachmentUrl?: string;
 }
-/** requiresCeoApproval: held (nothing taken) until the CEO approves. */
-export type DisbursementDto = MoveBase & { targetEmployeeId: string; requiresCeoApproval?: boolean };
+/**
+ * Paid to exactly one of: an employee, a sales customer, or general expenses
+ * (isGeneralExpense — no one named). requiresCeoApproval: held (nothing taken)
+ * until the CEO approves.
+ */
+export type DisbursementDto = MoveBase & { requiresCeoApproval?: boolean } & (
+  | { targetEmployeeId: string; customerId?: never; isGeneralExpense?: never }
+  | { customerId: string; targetEmployeeId?: never; isGeneralExpense?: never }
+  | { isGeneralExpense: true; targetEmployeeId?: never; customerId?: never }
+);
 /** Exactly one of patientId / customerId. */
 export type ReceiptDto = MoveBase & ({ patientId: string; customerId?: never } | { customerId: string; patientId?: never });
 /** cashBoxId is the SUB box; the main box is found by the server. */
@@ -203,6 +225,25 @@ export const cashboxApi = {
    * The boxes the signed-in employee is custodian of (cashbox.my_box.read).
    * Empty when they hold none — and, until the API has the route, on a 404.
    */
+  /**
+   * Id and name of each box the signed-in employee keeps — for dropdowns.
+   * Same set and order as getMyBoxes (inactive boxes included). [] when none.
+   * cashbox.my_box.read or cashbox.boxes.read.
+   */
+  /**
+   * Every box's id, name, type and active flag — for the dropdowns of anyone who
+   * records transactions or counts, without the boxes page (cashbox.boxes.read).
+   * null until the API has the route (404), so the caller can fall back.
+   */
+  getAllBoxNames: async (): Promise<CashBoxName[] | null> => {
+    try {
+      return list<CashBoxName>((await apiClient.get(`${BASE}/boxes/names`)).data);
+    } catch (e) {
+      if ((e as { response?: { status?: number } })?.response?.status === 404) return null;
+      throw e;
+    }
+  },
+  getMyBoxNames: async (): Promise<CashBoxName[]> => list<CashBoxName>((await apiClient.get(`${BASE}/my-boxes/names`)).data),
   getMyBoxes: async (): Promise<CashBox[]> => {
     try {
       return list<CashBox>((await apiClient.get(`${BASE}/my-boxes`)).data);
@@ -227,6 +268,8 @@ export const cashboxApi = {
     status?: CashTxStatus;
     /** Part of a reference number, any case (CB-2026-0001, "2026-00"). */
     search?: string;
+    /** Words in the transaction's reason (e.g. "عهدة"); sent only when typed. */
+    reason?: string;
   }): Promise<Paged<CashTransaction>> =>
     paged((await apiClient.get(`${BASE}/transactions`, { params })).data, normTx),
 

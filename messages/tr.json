@@ -303,6 +303,7 @@
     "qrTitle": "Bağlantı kodu",
     "linked": "Numara bağlı ve çalışıyor",
     "waitingQr": "Sunucudan QR kodu bekleniyor...",
+    "generatingQr": "Yeni QR kodu oluşturuluyor — birkaç saniye sürebilir...",
     "step1": "Şirket telefonunda WhatsApp'ı açın",
     "step2": "Ayarlar → Bağlı cihazlar",
     "step3": "Cihaz bağla",

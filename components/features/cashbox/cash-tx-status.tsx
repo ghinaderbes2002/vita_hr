@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { usePermissions } from "@/lib/hooks/use-permissions";
 import { PERMISSIONS } from "@/lib/permissions/catalog";
-import { useCashBoxes, useCashDecision, useCashPending } from "@/lib/hooks/use-cashbox";
+import { useCashBoxes, useCashDecision, useCashPending, useMyCashBoxNames } from "@/lib/hooks/use-cashbox";
 import { useWarehouseFormat } from "@/components/features/warehouse/shared";
 import type { CashTransaction, CashTxStatus } from "@/lib/api/cashbox";
 
@@ -60,7 +60,13 @@ export function CashTxStatusBadge({ tx }: { tx: CashTransaction }) {
 export function CashTxActions({ tx }: { tx: CashTransaction }) {
   const user = useAuthStore((s) => s.user);
   const { hasPermission, isAdmin } = usePermissions();
-  const { data: boxes = [] } = useCashBoxes();
+  const canReadAll = isAdmin() || hasPermission(PERMISSIONS.CASHBOX.BOXES_READ);
+  const { data: boxes = [] } = useCashBoxes(canReadAll);
+  // The boxes this user keeps — enough to know they're the receiver without
+  // reading every box (a sub box's custodian has only cashbox.my_box.read).
+  const { data: myBoxes = [] } = useMyCashBoxNames(
+    hasPermission(PERMISSIONS.CASHBOX.MY_BOX_READ) || canReadAll,
+  );
   const decide = useCashDecision();
   const [rejecting, setRejecting] = useState<"ceoReject" | "rejectReceipt" | null>(null);
   const [reason, setReason] = useState("");
@@ -74,8 +80,11 @@ export function CashTxActions({ tx }: { tx: CashTransaction }) {
   const receivingBox = tx.transactionType === "HANDOVER"
     ? boxes.find((b) => b.type === "MAIN")
     : boxes.find((b) => b.id === tx.cashBoxId);
-  const isReceiver = !!receivingBox?.custodianEmployeeId
-    && (receivingBox.custodianEmployeeId === user?.employeeId || receivingBox.custodianEmployeeId === user?.id);
+  // A handover's receiving box is the main box, which is its relatedCashBoxId.
+  const receivingBoxId = tx.transactionType === "HANDOVER" ? tx.relatedCashBoxId ?? receivingBox?.id : tx.cashBoxId;
+  const isReceiver = (!!receivingBoxId && myBoxes.some((b) => b.id === receivingBoxId))
+    || (!!receivingBox?.custodianEmployeeId
+      && (receivingBox.custodianEmployeeId === user?.employeeId || receivingBox.custodianEmployeeId === user?.id));
   const isRequester = !!tx.createdByUserId && tx.createdByUserId === user?.id;
 
   const busy = decide.isPending;

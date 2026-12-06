@@ -4,13 +4,15 @@ import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { DateRangeFilter, EMPTY_DATE_FILTER, dateFilterParams, type DateFilterValue } from "@/components/features/cashbox/date-range-filter";
-import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { usePermissions } from "@/lib/hooks/use-permissions";
 import { PageHeader } from "@/components/shared/page-header";
 import { Pagination } from "@/components/shared/pagination";
 import { PageGuard } from "@/components/permissions/page-guard";
 import { PERMISSIONS } from "@/lib/permissions/catalog";
-import { useCashBoxes, useCashTransactions } from "@/lib/hooks/use-cashbox";
+import { useCashBoxOptions, useCashTransactions } from "@/lib/hooks/use-cashbox";
 import { CASH_TRANSACTION_TYPES, CASH_TX_STATUSES, CashTransactionType, CashTxStatus } from "@/lib/api/cashbox";
 import { CASH_TX_STATUS_LABEL } from "@/components/features/cashbox/cash-tx-status";
 import { ALL, OptionSelect } from "@/components/features/warehouse/shared";
@@ -20,6 +22,18 @@ import { NewTransactionMenu } from "@/components/features/cashbox/cashbox-dialog
 const LIMIT = 20;
 
 export default function CashTransactionsPage() {
+  const { hasPermission, isAdmin } = usePermissions();
+  const router = useRouter();
+  const locale = useLocale();
+  // A notification link (?search=CB-…) sent to a box's custodian who can't read
+  // every transaction: open their own box instead, on the same reference.
+  const toMyBox = !isAdmin()
+    && !hasPermission(PERMISSIONS.CASHBOX.TRANSACTIONS_READ)
+    && hasPermission(PERMISSIONS.CASHBOX.MY_BOX_READ);
+  useEffect(() => {
+    if (toMyBox) router.replace(`/${locale}/cashbox/my-box${window.location.search}`);
+  }, [toMyBox, router, locale]);
+  if (toMyBox) return null;
   return (
     <PageGuard permission={PERMISSIONS.CASHBOX.TRANSACTIONS_READ}>
       <CashTransactionsContent />
@@ -29,7 +43,8 @@ export default function CashTransactionsPage() {
 
 function CashTransactionsContent() {
   const t = useTranslations("cashbox");
-  const { data: boxes = [] } = useCashBoxes();
+  // Every box for finance (cashbox.boxes.read); a custodian sees only their own.
+  const { options: boxes } = useCashBoxOptions();
   const [boxId, setBoxId] = useState(ALL);
   const [type, setType] = useState(ALL);
   // A notification link opens the list on one reference number: ?search=CB-2026-0001.
@@ -37,6 +52,8 @@ function CashTransactionsContent() {
     typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("search") ?? "",
   );
   const debouncedSearch = useDebouncedValue(search.trim(), 350);
+  const [reason, setReason] = useState("");
+  const debouncedReason = useDebouncedValue(reason.trim(), 350);
   // ?status=PENDING_CEO_APPROVAL (the CEO's queue) arrives from a notification link.
   const [status, setStatus] = useState(() => {
     if (typeof window === "undefined") return ALL;
@@ -51,6 +68,7 @@ function CashTransactionsContent() {
     ...dateFilterParams(dates),
     status: status !== ALL ? (status as CashTxStatus) : undefined,
     search: debouncedSearch || undefined,
+    ...(debouncedReason ? { reason: debouncedReason } : {}),
     page,
     limit: LIMIT,
   });
@@ -74,6 +92,15 @@ function CashTransactionsContent() {
             placeholder="ابحث برقم المرجع (CB-…)"
             className="ps-9"
             dir="ltr"
+          />
+        </div>
+        <div className="relative w-56">
+          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={reason}
+            onChange={(e) => { setReason(e.target.value); setPage(1); }}
+            placeholder="ابحث في السبب…"
+            className="ps-9"
           />
         </div>
         <OptionSelect

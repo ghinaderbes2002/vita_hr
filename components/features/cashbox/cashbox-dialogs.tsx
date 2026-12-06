@@ -1,5 +1,6 @@
 "use client";
 
+import { FilePicker } from "@/components/shared/file-picker";
 import { isLogisticsDepartment } from "@/lib/utils/departments";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
@@ -16,12 +17,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmployeeFilterCombobox } from "@/components/shared/employee-filter-combobox";
 import { Field, OptionSelect, useWarehouseFormat } from "@/components/features/warehouse/shared";
-import { ClientKind, ClientPicker } from "@/components/features/warehouse/patient-combobox";
+import { ClientKind, ClientPicker, CustomerCombobox } from "@/components/features/warehouse/patient-combobox";
 import {
-  useCashBalances, useCashBoxes, useCashCurrencies, useCreateCashBox, useCreateCashCount,
+  useCashBalances, useCashBox, useCashBoxes, useCashBoxOptions, useMyCashBoxes, useCashCurrencies, useCreateCashBox, useCreateCashCount,
   useCreateCashCurrency, useCreateCashTransaction, useUpdateCashBox,
 } from "@/lib/hooks/use-cashbox";
-import type { CashBox, CashBoxType, CashTransactionType } from "@/lib/api/cashbox";
+import type { CashBox, CashBoxName, CashBoxType, CashTransactionType } from "@/lib/api/cashbox";
 import { cn } from "@/lib/utils";
 import { usePermissions } from "@/lib/hooks/use-permissions";
 import { PERMISSIONS } from "@/lib/permissions/catalog";
@@ -200,31 +201,57 @@ export function CashTransactionDialog({
   );
 }
 
+/**
+ * The boxes a transaction form offers: those the employee keeps (my-boxes/names),
+ * with each one's type and active flag filled in from whichever full box list
+ * this user may read, and the main box for the "goes to / comes from" line.
+ */
+function useOfferedBoxes(defaultBoxId?: string) {
+  const { hasPermission } = usePermissions();
+  const { options, seesAll, allBoxes } = useCashBoxOptions(defaultBoxId);
+  const { data: mine = [] } = useMyCashBoxes(!seesAll && hasPermission(PERMISSIONS.CASHBOX.MY_BOX_READ));
+  const { data: pageBox } = useCashBox(defaultBoxId ?? "");
+  const known: CashBoxName[] = seesAll ? allBoxes : [...(pageBox ? [pageBox] : []), ...mine];
+  const boxes = options.map((n) => {
+    const b = known.find((x) => x.id === n.id);
+    return { id: n.id, name: n.name, type: b?.type, isActive: b?.isActive };
+  });
+  return {
+    boxes,
+    mainBox: known.find((b) => b.type === "MAIN"),
+    /** Whether the whole box list is known, so a missing main box really is missing. */
+    knowsMain: seesAll,
+  };
+}
+
 function CashTransactionForm({
   type, defaultBoxId, onDone,
 }: { type: CashTransactionType; defaultBoxId?: string; onDone: () => void }) {
   const t = useTranslations("cashbox");
   const fmt = useWarehouseFormat();
-  const { data: boxes = [] } = useCashBoxes();
   const { data: currencies = [] } = useCashCurrencies();
   const create = useCreateCashTransaction();
+  const { boxes, mainBox, knowsMain } = useOfferedBoxes(defaultBoxId);
 
   // Moves between boxes start from a SUB box; the main box is the other end,
-  // found by the server.
+  // found by the server. A disbursement only leaves a main box. A box whose type
+  // isn't known here is kept — the server checks it.
   const betweenBoxes = type === "HANDOVER" || type === "REFILL";
-  // Moves between boxes start from a sub box; a disbursement only leaves a main box.
   const eligible = boxes.filter((b) =>
     b.isActive !== false
-    && (!betweenBoxes || b.type === "SUB")
+    && (!betweenBoxes || b.type !== "MAIN")
     && (type !== "DISBURSEMENT" || b.type !== "SUB"));
-  const mainBox = boxes.find((b) => b.type === "MAIN");
   const startBox = eligible.some((b) => b.id === defaultBoxId) ? defaultBoxId! : "";
 
   const [boxId, setBoxId] = useState(startBox);
   const [currencyId, setCurrencyId] = useState("");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
+  const [attachmentUrl, setAttachmentUrl] = useState("");
   const [employeeId, setEmployeeId] = useState("");
+  // Who a disbursement goes to: an employee, a customer, or general expenses (no one).
+  const [payee, setPayee] = useState<"employee" | "customer" | "general">("employee");
+  const [payeeCustomerId, setPayeeCustomerId] = useState("");
   const [clientKind, setClientKind] = useState<ClientKind>("patient");
   const [clientId, setClientId] = useState("");
   // Disbursement only: held for the CEO instead of paid out now.
@@ -243,18 +270,29 @@ function CashTransactionForm({
   const exceeds = available !== undefined && amountNumber !== undefined && amountNumber > available;
 
   const valid = !!boxId && !!currencyId && amountNumber !== undefined && !!reason.trim() && !exceeds &&
-    (type !== "DISBURSEMENT" || !!employeeId) &&
+    (type !== "DISBURSEMENT" || payee === "general" || (payee === "employee" ? !!employeeId : !!payeeCustomerId)) &&
     (type !== "RECEIPT" || !!clientId) &&
-    (type !== "REFILL" || !!mainBox);
+    (type !== "REFILL" || !!mainBox || !knowsMain);
 
   const submit = async () => {
     if (!valid || amountNumber === undefined) return;
-    const base = { cashBoxId: boxId, currencyId, amount: amountNumber, reason: reason.trim() };
+    const base = {
+      cashBoxId: boxId, currencyId, amount: amountNumber, reason: reason.trim(),
+      ...(attachmentUrl ? { attachmentUrl } : {}),
+    };
     try {
       if (type === "DISBURSEMENT") {
         await create.mutateAsync({
           type,
-          dto: { ...base, targetEmployeeId: employeeId, ...(needsCeo ? { requiresCeoApproval: true } : {}) },
+          dto: {
+            ...base,
+            ...(payee === "employee"
+              ? { targetEmployeeId: employeeId }
+              : payee === "customer"
+              ? { customerId: payeeCustomerId }
+              : { isGeneralExpense: true as const }),
+            ...(needsCeo ? { requiresCeoApproval: true } : {}),
+          },
         });
       }
       else if (type === "RECEIPT") {
@@ -287,23 +325,48 @@ function CashTransactionForm({
           />
           {betweenBoxes && (
             <p className="text-xs text-muted-foreground">
-              {mainBox ? t("mainBoxIs", { name: mainBox.name }) : t("noMainBox")}
+              {mainBox ? t("mainBoxIs", { name: mainBox.name }) : knowsMain ? t("noMainBox") : null}
             </p>
           )}
         </Field>
 
         {type === "DISBURSEMENT" && (
-          <Field label={t("fields.targetEmployee")} required>
-            <EmployeeFilterCombobox
-              value={employeeId}
-              onChange={setEmployeeId}
-              placeholder={t("box.searchEmployee")}
-              allLabel={t("box.selectEmployee")}
-              emptyLabel={t("box.noEmployees")}
-              // Cash is disbursed only to the logistics department, matched by
-              // its name since the department has no fixed code.
-              filter={(e) => isLogistics(e.department) && (!e.employmentStatus || e.employmentStatus === "ACTIVE")}
-            />
+          <Field label="المستلم" required>
+            <div className="space-y-2">
+              <div className="flex h-9 w-fit items-center rounded-md border bg-muted/40 p-0.5" role="radiogroup">
+                {([["employee", "موظف"], ["customer", "عميل"], ["general", "مصروفات عامة"]] as const).map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="radio"
+                    aria-checked={payee === k}
+                    onClick={() => setPayee(k)}
+                    className={cn(
+                      "h-full rounded px-3 text-xs font-medium transition-colors",
+                      payee === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {payee === "employee" ? (
+                <EmployeeFilterCombobox
+                  value={employeeId}
+                  onChange={setEmployeeId}
+                  placeholder={t("box.searchEmployee")}
+                  allLabel={t("box.selectEmployee")}
+                  emptyLabel={t("box.noEmployees")}
+                  // Cash is disbursed only to the logistics department, matched by
+                  // its name since the department has no fixed code.
+                  filter={(e) => isLogistics(e.department) && (!e.employmentStatus || e.employmentStatus === "ACTIVE")}
+                />
+              ) : payee === "customer" ? (
+                <CustomerCombobox value={payeeCustomerId} onChange={setPayeeCustomerId} />
+              ) : (
+                <p className="text-xs text-muted-foreground">صرف لمصروفات عامة — بدون موظف أو عميل. اكتب التفاصيل في السبب.</p>
+              )}
+            </div>
           </Field>
         )}
         {type === "RECEIPT" && (
@@ -335,6 +398,14 @@ function CashTransactionForm({
 
         <Field label={t("fields.reason")} required>
           <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+
+        <Field label="مرفق (اختياري)">
+          <FilePicker
+            value={attachmentUrl}
+            onChange={setAttachmentUrl}
+            labels={{ attachFile: "إرفاق ملف", changeAttachment: "تغيير الملف", attachment: "مرفق", uploadError: "تعذّر رفع الملف" }}
+          />
         </Field>
 
         {type === "DISBURSEMENT" && (
@@ -377,7 +448,7 @@ export function CashCountDialog({
 function CashCountForm({ defaultBoxId, onDone }: { defaultBoxId?: string; onDone: () => void }) {
   const t = useTranslations("cashbox");
   const fmt = useWarehouseFormat();
-  const { data: boxes = [] } = useCashBoxes();
+  const { options: boxes } = useCashBoxOptions(defaultBoxId);
   const { data: currencies = [] } = useCashCurrencies();
   const create = useCreateCashCount();
   const [boxId, setBoxId] = useState(defaultBoxId ?? "");
