@@ -20,6 +20,22 @@ function toCompanyLocal(utcString: string): Date | null {
   );
 }
 
+/**
+ * The current date and wall-clock time in Damascus — not the browser's zone —
+ * as { date: "yyyy-MM-dd", time: "HH:mm" }. Used wherever the backend compares
+ * against "now" (e.g. hourly leave can't start in the past), so a device in
+ * another zone doesn't offer a time the server will refuse.
+ */
+export function damascusNow(): { date: string; time: string } {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Damascus",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date());
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+  return { date: `${get("year")}-${get("month")}-${get("day")}`, time: `${get("hour")}:${get("minute")}` };
+}
+
 export function formatTime(utcString?: string | null, locale = ar): string {
   if (!utcString) return "—";
   try {

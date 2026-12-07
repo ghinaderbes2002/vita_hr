@@ -33,6 +33,7 @@ import { useEmployeesBasicList, useMyEmployee } from "@/lib/hooks/use-employees"
 import { useHourlyBalance, useMyLeaveBalances } from "@/lib/hooks/use-leave-balances";
 import { FilePicker } from "@/components/shared/file-picker";
 import { CreateLeaveRequestData, CreateHourlyLeaveData, LeaveRequest } from "@/lib/api/leave-requests";
+import { damascusNow, formatClockTime } from "@/lib/utils/date";
 
 const formSchema = z.object({
   leaveTypeId: z.string().min(1),
@@ -194,7 +195,10 @@ export function LeaveRequestForm({ onSubmit, onHourlySubmit, initialData, isLoad
       if (totalDaysPreview && totalDaysPreview > 4) {
         return "الإجازة تتجاوز 4 أيام — يجب التقديم قبل 7 أيام على الأقل ولا يجوز استرجاعياً";
       }
-      if (isHourlyType || (isHalfDayRequest && !isAnnualLeave)) {
+      if (isHourlyType) {
+        return "لا تُقدَّم الإجازة الساعية عن وقت مضى — من الوقت الحالي فصاعداً (بتوقيت دمشق). تصحيح ما مضى يكون عبر تبرير التنبيه";
+      }
+      if (isHalfDayRequest && !isAnnualLeave) {
         return "يمكن التقديم مسبقاً أو استرجاعياً حتى 7 أيام";
       }
       if (isAnnualLeave) {
@@ -215,6 +219,13 @@ export function LeaveRequestForm({ onSubmit, onHourlySubmit, initialData, isLoad
     const m = parseInt(parts[1], 10) || 0;
     return h * 60 + m;
   };
+
+  // Hourly leave can't start before "now" in Damascus (HOURLY_LEAVE_NOT_RETROACTIVE).
+  // Earlier days are closed in the calendar; on today the time inputs start at now.
+  const watchedHourlyDate = form.watch("date");
+  const nowDamascus = damascusNow();
+  const hourlyIsToday = !!watchedHourlyDate && format(watchedHourlyDate, "yyyy-MM-dd") === nowDamascus.date;
+  const minStartTime = hourlyIsToday ? nowDamascus.time : undefined;
 
   const durationMinutes = (() => {
     if (!watchedStartTime || !watchedEndTime) return 0;
@@ -240,6 +251,15 @@ export function LeaveRequestForm({ onSubmit, onHourlySubmit, initialData, isLoad
         return;
       }
       if (!data.startTime || !data.endTime) return;
+      // Re-read the clock: the form may have stayed open past the start time.
+      const now = damascusNow();
+      const day = format(data.date, "yyyy-MM-dd");
+      if (day < now.date || (day === now.date && parseTimeMinutes(data.startTime) < parseTimeMinutes(now.time))) {
+        form.setError("startTime", {
+          message: `لا يمكن تقديم إجازة ساعية عن وقت مضى — ابدأ من ${formatClockTime(now.time)} فصاعداً`,
+        });
+        return;
+      }
       if (parseTimeMinutes(data.endTime) <= parseTimeMinutes(data.startTime)) {
         form.setError("endTime", { message: "وقت الانتهاء يجب أن يكون بعد وقت البداية" });
         return;
@@ -429,7 +449,7 @@ export function LeaveRequestForm({ onSubmit, onHourlySubmit, initialData, isLoad
                         mode="single"
                         selected={field.value}
                         onSelect={field.onChange}
-                        disabled={(date) => { const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - 7); return date < d; }}
+                        disabled={(date) => format(date, "yyyy-MM-dd") < damascusNow().date}
                         initialFocus
                       />
                     </PopoverContent>
@@ -447,8 +467,13 @@ export function LeaveRequestForm({ onSubmit, onHourlySubmit, initialData, isLoad
                   <FormItem>
                     <FormLabel>وقت البداية</FormLabel>
                     <FormControl>
-                      <Input type="time" {...field} />
+                      <Input type="time" min={minStartTime} {...field} />
                     </FormControl>
+                    {minStartTime && (
+                      <p className="text-xs text-muted-foreground">
+                        اليوم: من {formatClockTime(minStartTime)} فصاعداً (بتوقيت دمشق)
+                      </p>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}
@@ -460,7 +485,7 @@ export function LeaveRequestForm({ onSubmit, onHourlySubmit, initialData, isLoad
                   <FormItem>
                     <FormLabel>وقت الانتهاء</FormLabel>
                     <FormControl>
-                      <Input type="time" {...field} />
+                      <Input type="time" min={minStartTime} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

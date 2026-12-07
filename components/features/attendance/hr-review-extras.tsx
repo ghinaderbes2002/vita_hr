@@ -49,10 +49,12 @@ export function useHrExtrasBlocked(employeeId: string | undefined, decision: HrD
 const fmtDays = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export function HrReviewExtras({
-  employeeId, decision, value, onChange,
+  employeeId, decision, value, onChange, warningsCount,
 }: {
   employeeId: string | undefined;
   decision: HrDecision;
+  /** Warnings the employee already holds (from the justification); hidden when unknown. */
+  warningsCount?: number;
   value: HrReviewExtrasValue;
   onChange: (v: HrReviewExtrasValue) => void;
 }) {
@@ -120,6 +122,18 @@ export function HrReviewExtras({
           <Checkbox checked={value.issueWarning} onCheckedChange={(c) => set({ issueWarning: c === true })} />
           إصدار إنذار للموظف
         </label>
+        {warningsCount != null && (
+          <p className={cn(
+            "rounded-md p-2 text-xs",
+            warningsCount > 0
+              ? "bg-red-50 text-red-800 dark:bg-red-950/30 dark:text-red-300"
+              : "bg-muted text-muted-foreground",
+          )}>
+            {warningsCount > 0
+              ? `هذا الموظف لديه ${warningsCount} ${warningsCount === 1 ? "إنذار سابق" : "إنذارات سابقة"} — هذا سيكون الإنذار رقم ${warningsCount + 1}.`
+              : "لا إنذارات سابقة لهذا الموظف — هذا سيكون الإنذار الأول."}
+          </p>
+        )}
         {value.issueWarning && (
           <Textarea
             rows={2}

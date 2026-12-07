@@ -17,6 +17,28 @@ export type ManagerDecision = "APPROVE" | "REJECT";
 /** قرار HR النهائي، وهو وحده الذي يملك خيار "موافقة مع خصم". */
 export type HrDecision = "APPROVE" | "APPROVE_WITH_DEDUCTION" | "REJECT";
 
+/**
+ * How the day's minutes split under the balance rule (from 2026-12): the monthly
+ * balance covers at most the first 15 minutes of lateness and never early leave;
+ * what is left (`pendingDecision` / `earlyLeavePendingDecision`) awaits HR.
+ * All values are minutes; clockIn / clockOut are UTC.
+ */
+export interface JustificationAttendanceDetail {
+  date: string;
+  lateMinutes: number;
+  compensatedMinutes: number;
+  coveredByBalance: number;
+  pendingDecision: number;
+  earlyLeaveMinutes: number;
+  earlyLeaveCoveredByBalance: number;
+  earlyLeavePendingDecision: number;
+  monthlyBalance: number;
+  balanceUsed: number;
+  balanceRemaining: number;
+  clockIn?: string | null;
+  clockOut?: string | null;
+}
+
 export interface AttendanceJustification {
   id: string;
   alertId: string;
@@ -51,6 +73,10 @@ export interface AttendanceJustification {
   deductionMinutes?: number;
   /** The pending leave request the employee pointed to; null when none was sent. */
   leaveRequest?: LinkedLeaveRequest | null;
+  /** Warnings the employee already holds — shown before issuing another. */
+  warningsCount?: number;
+  /** The day's minutes behind the alert; null when not tied to an attendance record. */
+  attendanceDetail?: JustificationAttendanceDetail | null;
   createdAt: string;
   updatedAt: string;
 }

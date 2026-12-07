@@ -1,6 +1,9 @@
 "use client";
 
 import { LinkedLeaveRequestNotice } from "@/components/features/attendance/linked-leave-request";
+import { JustificationAttendanceDetailBox } from "@/components/features/attendance/justification-attendance-detail";
+import { AlertTypeBadge } from "@/components/features/attendance/alert-type-badge";
+import type { AlertType } from "@/lib/api/attendance-alerts";
 import { HrReviewExtras, EMPTY_HR_EXTRAS, hrExtrasToDto, useHrExtrasBlocked, type HrReviewExtrasValue } from "@/components/features/attendance/hr-review-extras";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -190,6 +193,7 @@ export default function JustificationsPage() {
                 <TableRow>
                   <TableHead>{t("attendance.fields.employee")}</TableHead>
                   <TableHead>{t("attendance.fields.date")}</TableHead>
+                  <TableHead>نوع التنبيه</TableHead>
                   <TableHead>{t("attendance.justificationTypeLabel")}</TableHead>
                   <TableHead>{t("attendance.alertFields.description")}</TableHead>
                   <TableHead>{t("attendance.fields.status")}</TableHead>
@@ -200,14 +204,14 @@ export default function JustificationsPage() {
                 {isLoading ? (
                   Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={i}>
-                      {Array.from({ length: 6 }).map((_, j) => (
+                      {Array.from({ length: 7 }).map((_, j) => (
                         <TableCell key={j}><Skeleton className="h-4 w-20" /></TableCell>
                       ))}
                     </TableRow>
                   ))
                 ) : items.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="h-24 text-center">{t("common.noData")}</TableCell>
+                    <TableCell colSpan={7} className="h-24 text-center">{t("common.noData")}</TableCell>
                   </TableRow>
                 ) : (
                   items.map((item) => (
@@ -223,6 +227,22 @@ export default function JustificationsPage() {
                         <div className="text-xs text-muted-foreground">{item.employee?.employeeNumber}</div>
                       </TableCell>
                       <TableCell>{item.alert?.date ? formatDate(item.alert.date) : "-"}</TableCell>
+                      <TableCell>
+                        {item.alert?.alertType ? (
+                          <div className="space-y-1">
+                            <AlertTypeBadge type={item.alert.alertType as AlertType} />
+                            {/* What is still on the table for HR — the balance no longer covers it. */}
+                            {(() => {
+                              const d = item.attendanceDetail;
+                              if (!d) return null;
+                              const pending = item.alert.alertType === "EARLY_LEAVE" ? d.earlyLeavePendingDecision : d.pendingDecision;
+                              return pending > 0 ? (
+                                <div className="text-xs text-red-700 tabular-nums">{pending} دقيقة معلّقة</div>
+                              ) : null;
+                            })()}
+                          </div>
+                        ) : "-"}
+                      </TableCell>
                       <TableCell>
                         {t(`attendance.justificationTypes.${toCamelCase(item.justificationType)}` as any, { defaultValue: item.justificationType })}
                       </TableCell>
@@ -280,7 +300,7 @@ export default function JustificationsPage() {
 
       {/* Review Dialog */}
       <Dialog open={reviewDialogOpen} onOpenChange={setReviewDialogOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
           <DialogHeader className="pr-6 text-start sm:text-start">
             <DialogTitle>{decisionTitle}</DialogTitle>
             <DialogDescription>
@@ -288,6 +308,12 @@ export default function JustificationsPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            {selectedItem?.attendanceDetail && (
+              <JustificationAttendanceDetailBox
+                detail={selectedItem.attendanceDetail}
+                alertType={selectedItem.alert?.alertType}
+              />
+            )}
             {selectedItem?.leaveRequest && (
               <LinkedLeaveRequestNotice
                 request={selectedItem.leaveRequest}
@@ -330,7 +356,7 @@ export default function JustificationsPage() {
               </div>
             )}
             {reviewType === "hr" && (
-              <HrReviewExtras employeeId={selectedItem?.employeeId} decision={decision} value={extras} onChange={setExtras} />
+              <HrReviewExtras employeeId={selectedItem?.employeeId} decision={decision} value={extras} onChange={setExtras} warningsCount={selectedItem?.warningsCount} />
             )}
             <div className="space-y-2">
               <Label>{t("attendance.reviewNotesLabel")}</Label>
