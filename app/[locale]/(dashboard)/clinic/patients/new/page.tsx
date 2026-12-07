@@ -124,6 +124,7 @@ function NewPatientForm() {
   const cameraInputRef = useRef<HTMLInputElement>(null);
 
   const createPatient = useCreateClinicPatient();
+  const submittingRef = useRef(false);
   const { data: rawCities = [] } = useClinicCities();
   const cities = rawCities.filter((c, i, arr) => arr.findIndex((x) => x.name === c.name && x.governorate === c.governorate) === i);
 
@@ -197,6 +198,11 @@ function NewPatientForm() {
   const prevStep = () => setStep((s) => s - 1);
 
   const handleSubmit = async () => {
+    // A double click lands twice before isPending disables the button — and
+    // saved two patients one number apart (P-2026-0624 / 0625).
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    try {
     const ok = await form4.trigger();
     if (!ok) return;
     const v4 = form4.getValues();
@@ -270,6 +276,9 @@ function NewPatientForm() {
     }
 
     router.push(`/${locale}/clinic/patients/${patient.id}`);
+    } finally {
+      submittingRef.current = false;
+    }
   };
 
   const isDuplicate = dupData?.exists && idNumber.length >= 7;
