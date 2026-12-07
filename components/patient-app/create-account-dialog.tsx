@@ -183,7 +183,7 @@ export function CreateAccountDialog({
               <Label>{t("username")} <span className="text-destructive">*</span></Label>
               <Input
                 autoFocus
-                dir="ltr"
+                dir="auto"
                 autoComplete="off"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}

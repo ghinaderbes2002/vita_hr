@@ -75,7 +75,7 @@
     "loadFailed": "تعذّر تحميل حالة واتساب",
     "qrTitle": "رمز الربط",
     "linked": "الرقم مربوط ويعمل",
-    "waitingQr": "بانتظار رمز QR من الخادم...",
+    "waitingQr": "جارٍ الاتصال… يظهر رمز QR خلال ثوانٍ",
     "generatingQr": "جارٍ توليد رمز QR جديد — قد يستغرق بضع ثوانٍ...",
     "step1": "افتح واتساب على هاتف رقم الشركة",
     "step2": "الإعدادات ← الأجهزة المرتبطة",
@@ -225,6 +225,7 @@
     "cashboxTransactions": "الحركات",
     "cashboxCounts": "الجرد",
     "cashboxCurrencies": "عملات الصندوق",
+    "cashboxApprovals": "بانتظار موافقتك",
     "warehouseSetup": "البيانات الأساسية",
     "clinicReferrals": "مصادر الإحالة",
     "clinicSales": "قسم المبيعات",
@@ -6894,6 +6895,7 @@
       "deleteFailed": "فشل الحذف",
       "accountCreated": "تم إنشاء حساب التطبيق",
       "accountCreateFailed": "فشل إنشاء الحساب",
+      "usernameTaken": "اسم المستخدم مستخدم لحساب آخر (لا فرق بالمسافات أو بين ى/ي وة/ه)، اختر اسماً مختلفاً",
       "passwordChanged": "تم تغيير كلمة المرور",
       "accountUpdated": "تم تحديث الحساب",
       "accountUpdateFailed": "فشل تحديث الحساب",
@@ -6954,7 +6956,8 @@
       "saveStatus": "حفظ الحالة",
       "statusHint": "الحساب غير النشط أو المحظور لا يستطيع تسجيل الدخول إلى التطبيق.",
       "newPassword": "تعيين كلمة مرور جديدة",
-      "changePassword": "تغيير"
+      "changePassword": "تغيير",
+      "passwordChangeSignsOut": "تغيير كلمة المرور أو إيقاف الحساب يُخرج المريض من التطبيق، ويحتاج للدخول من جديد."
     },
     "taxonomy": {
       "deleteTitle": "حذف التصنيف",

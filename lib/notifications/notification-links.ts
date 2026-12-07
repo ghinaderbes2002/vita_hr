@@ -24,6 +24,10 @@ export function resolveNotificationLink(
   // backend knows where its own notification belongs, and a new type starts
   // working without a frontend release. Only an internal absolute path is
   // followed — "//host" is protocol-relative and would navigate off the app.
+  // detailLink, where sent, points at the record itself (e.g. a cash order's
+  // page); `link` stays on older notifications and as the fallback.
+  const detailLink = typeof d.detailLink === "string" ? d.detailLink.trim() : "";
+  if (detailLink.startsWith("/") && !detailLink.startsWith("//")) return detailLink;
   const link = typeof d.link === "string" ? d.link.trim() : "";
   // Appointment notifications saved before the server fixed its links point at
   // "/appointments/<id>", a route that doesn't exist (404) — sent to the

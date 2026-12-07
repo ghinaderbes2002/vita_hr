@@ -302,7 +302,7 @@
     "loadFailed": "WhatsApp durumu yüklenemedi",
     "qrTitle": "Bağlantı kodu",
     "linked": "Numara bağlı ve çalışıyor",
-    "waitingQr": "Sunucudan QR kodu bekleniyor...",
+    "waitingQr": "Bağlanıyor… QR kodu birkaç saniye içinde görünecek",
     "generatingQr": "Yeni QR kodu oluşturuluyor — birkaç saniye sürebilir...",
     "step1": "Şirket telefonunda WhatsApp'ı açın",
     "step2": "Ayarlar → Bağlı cihazlar",
@@ -436,6 +436,7 @@
     "cashboxTransactions": "Hareketler",
     "cashboxCounts": "Sayımlar",
     "cashboxCurrencies": "Kasa Para Birimleri",
+    "cashboxApprovals": "Onayınızı bekleyenler",
     "warehouseSetup": "Temel Veriler",
     "clinicReferrals": "Sevk Kaynakları",
     "clinicSales": "Satış Departmanı",
@@ -5750,6 +5751,7 @@
       "deleteFailed": "Silme başarısız",
       "accountCreated": "Uygulama hesabı oluşturuldu",
       "accountCreateFailed": "Hesap oluşturulamadı",
+      "usernameTaken": "Bu kullanıcı adı zaten kullanılıyor (boşluk ve harf varyantları aynı sayılır), başka bir ad seçin",
       "passwordChanged": "Şifre değiştirildi",
       "accountUpdated": "Hesap güncellendi",
       "accountUpdateFailed": "Hesap güncellenemedi",
@@ -5810,7 +5812,8 @@
       "saveStatus": "Durumu kaydet",
       "statusHint": "Pasif veya engelli hesaplar uygulamaya giriş yapamaz.",
       "newPassword": "Yeni şifre belirle",
-      "changePassword": "Değiştir"
+      "changePassword": "Değiştir",
+      "passwordChangeSignsOut": "Şifreyi değiştirmek veya hesabı devre dışı bırakmak hastanın uygulamadan çıkış yapmasına neden olur; yeniden giriş yapması gerekir."
     },
     "taxonomy": {
       "deleteTitle": "Öğeyi sil",

@@ -1,5 +1,6 @@
 "use client";
 
+import { CopyButton } from "@/components/shared/copy-button";
 import { toast } from "sonner";
 import { useState, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -452,7 +453,10 @@ export default function PatientProfilePage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div className="rounded-lg border p-3">
                 <p className="text-xs text-muted-foreground mb-1">اسم المستخدم</p>
-                <p className="font-medium break-all">{appAccount.username}</p>
+                <div className="flex items-center gap-1">
+                  <p className="font-medium break-all" dir="auto">{appAccount.username}</p>
+                  <CopyButton value={appAccount.username} label="نسخ اسم المستخدم" />
+                </div>
               </div>
               <div className="rounded-lg border p-3">
                 <p className="text-xs text-muted-foreground mb-1">كلمة المرور الأولية</p>

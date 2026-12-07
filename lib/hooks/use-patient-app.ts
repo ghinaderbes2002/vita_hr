@@ -57,7 +57,11 @@ export function useCreatePatientAppAccount() {
       invalidate();
       toast.success(t("accountCreated"));
     },
-    onError: (e: any) => toast.error(errorMessage(e, t("accountCreateFailed"))),
+    onError: (e: any) => {
+      // The backend matches usernames after normalizing spaces and letter variants (ى/ي، ة/ه، أ/ا).
+      const code = e?.response?.data?.error?.code || e?.response?.data?.code;
+      toast.error(code === "USERNAME_TAKEN" ? t("usernameTaken") : errorMessage(e, t("accountCreateFailed")));
+    },
   });
 }
 

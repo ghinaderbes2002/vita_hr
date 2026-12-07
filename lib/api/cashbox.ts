@@ -8,6 +8,11 @@ export interface CashCurrency {
   id: string;
   code: string;
   name: string;
+  /**
+   * A disbursement of this amount or more always waits for the CEO, whatever
+   * the form sends; below it, only when asked. null: no threshold.
+   */
+  ceoApprovalThreshold?: number | null;
 }
 
 export type CashBoxType = "MAIN" | "SUB";
@@ -60,6 +65,28 @@ export interface CashPendingAmounts {
   outgoing: { currency?: CashCurrency | null; currencyCode?: string; amount: number }[];
 }
 
+/** Which approval path a transaction is on: paying out, or undoing a paid-out one. */
+export type CashApprovalKind = "DISBURSEMENT" | "CANCELLATION";
+export type CashApprovalStepStatus = "PENDING" | "APPROVED" | "REJECTED" | "SKIPPED";
+
+/**
+ * One signature on the path: 1 finance officer → 2 CEO → 3 the requester →
+ * 4 the accountant. The money leaves the box on the fourth. Steps are never
+ * deleted or rewritten; a new attempt adds a fresh set.
+ */
+export interface CashApprovalStep {
+  stepOrder: number;
+  kind?: CashApprovalKind;
+  attempt?: number;
+  approverRole: string;
+  approverRoleLabel?: string | null;
+  status: CashApprovalStepStatus;
+  reviewedBy?: string | null;
+  reviewedByName?: string | null;
+  reviewedAt?: string | null;
+  notes?: string | null;
+}
+
 export interface CashTransaction {
   id: string;
   /** CB-<year>-<4 digits>: readable, unique, never changes. Don't sort by it (text order breaks past 9999). */
@@ -98,6 +125,21 @@ export interface CashTransaction {
   counterpartBalanceAfter?: number | null;
   /** The optional document attached when it was recorded. */
   attachmentUrl?: string | null;
+  // ── Approval path ──
+  /** The path open on it; null when none is. */
+  approvalKind?: CashApprovalKind | null;
+  approvalAttempt?: number | null;
+  currentStepOrder?: number | null;
+  currentStep?: Pick<CashApprovalStep, "stepOrder" | "approverRole" | "approverRoleLabel" | "status"> | null;
+  /** The viewer signs the current step — the approve / reject buttons follow this alone. */
+  isMyTurn?: boolean;
+  /** The whole path in order: who signed, who is left, who refused and why. */
+  approvalSteps?: CashApprovalStep[] | null;
+  // ── A request to cancel a paid-out disbursement ──
+  cancelReason?: string | null;
+  cancelRequestedByUserId?: string | null;
+  cancelRequestedByName?: string | null;
+  cancelRequestedAt?: string | null;
   createdAt: string;
 }
 
@@ -214,7 +256,12 @@ const normCount = (c: CashCount): CashCount => ({
 
 export const cashboxApi = {
   // ── Currencies ──
-  getCurrencies: async (): Promise<CashCurrency[]> => list<CashCurrency>((await apiClient.get(`${BASE}/currencies`)).data),
+  getCurrencies: async (): Promise<CashCurrency[]> =>
+    list<CashCurrency>((await apiClient.get(`${BASE}/currencies`)).data)
+      .map((c) => ({ ...c, ceoApprovalThreshold: numOrNull(c.ceoApprovalThreshold) })),
+  /** cashbox.boxes.manage. null lifts the threshold; a negative one is INVALID_THRESHOLD. */
+  updateCurrencyThreshold: async ({ id, ceoApprovalThreshold }: { id: string; ceoApprovalThreshold: number | null }): Promise<CashCurrency> =>
+    unwrap((await apiClient.patch(`${BASE}/currencies/${id}`, { ceoApprovalThreshold })).data),
   createCurrency: async (dto: { code: string; name: string }): Promise<CashCurrency> =>
     unwrap((await apiClient.post(`${BASE}/currencies`, dto)).data),
 
@@ -272,6 +319,31 @@ export const cashboxApi = {
     reason?: string;
   }): Promise<Paged<CashTransaction>> =>
     paged((await apiClient.get(`${BASE}/transactions`, { params })).data, normTx),
+
+  /**
+   * One transaction — what a notification opens. No permission: allowed by the
+   * viewer's relation to it (requester, a signer on its path, its box keeper,
+   * or cashbox.transactions.read); otherwise 403 TRANSACTION_NOT_YOURS.
+   */
+  getTransaction: async (id: string): Promise<CashTransaction> =>
+    normTx(unwrap((await apiClient.get(`${BASE}/transactions/${id}`)).data)),
+  /** The transactions whose current step waits on the viewer. */
+  getPendingMyApproval: async (): Promise<{ items: CashTransaction[]; total: number }> => {
+    const d = unwrap<{ items?: CashTransaction[]; total?: number } | CashTransaction[]>(
+      (await apiClient.get(`${BASE}/transactions/pending-my-approval`)).data,
+    );
+    const items = (Array.isArray(d) ? d : d?.items ?? []).map(normTx);
+    return { items, total: Array.isArray(d) ? items.length : d?.total ?? items.length };
+  },
+  /** Signs the current step; the fourth signature pays the money out. */
+  approve: async (id: string): Promise<CashTransaction> =>
+    unwrap((await apiClient.patch(`${BASE}/transactions/${id}/approve`)).data),
+  /** Refuses at the current step; the whole transaction becomes REJECTED. */
+  reject: async (id: string, reason: string): Promise<CashTransaction> =>
+    unwrap((await apiClient.patch(`${BASE}/transactions/${id}/reject`, { reason })).data),
+  /** Asks to undo a paid-out disbursement; it goes through its own approval path. */
+  cancelRequest: async (id: string, reason: string): Promise<CashTransaction> =>
+    unwrap((await apiClient.patch(`${BASE}/transactions/${id}/cancel-request`, { reason })).data),
 
   // ── Decisions on a pending transaction ──
   /** Takes the money and completes it; 400 if the balance no longer covers it. */

@@ -37,6 +37,13 @@ export function CashTxStatusBadge({ tx }: { tx: CashTransaction }) {
   const status = tx.status ?? "COMPLETED";
   const s = STYLE[status] ?? STYLE.COMPLETED;
   const Icon = s.icon;
+  // On the signature path the badge names who it waits for.
+  const waitingOn = tx.approvalKind && tx.currentStep?.status === "PENDING"
+    ? tx.currentStep.approverRoleLabel ?? tx.currentStep.approverRole
+    : null;
+  const label = waitingOn
+    ? `${tx.approvalKind === "CANCELLATION" ? "طلب إلغاء — " : ""}بانتظار ${waitingOn}`
+    : CASH_TX_STATUS_LABEL[status];
   const detail = [
     tx.decidedByName && `${status === "REJECTED" ? "رفضها" : status === "CANCELLED" ? "ألغاها" : "قرّرها"}: ${tx.decidedByName}`,
     tx.rejectReason && `السبب: ${tx.rejectReason}`,
@@ -44,7 +51,7 @@ export function CashTxStatusBadge({ tx }: { tx: CashTransaction }) {
   return (
     <Badge variant="outline" className={cn("gap-1 text-xs whitespace-nowrap", s.cls)} title={detail || undefined}>
       <Icon className="h-3 w-3" />
-      {CASH_TX_STATUS_LABEL[status]}
+      {label}
     </Badge>
   );
 }
@@ -68,11 +75,18 @@ export function CashTxActions({ tx }: { tx: CashTransaction }) {
     hasPermission(PERMISSIONS.CASHBOX.MY_BOX_READ) || canReadAll,
   );
   const decide = useCashDecision();
-  const [rejecting, setRejecting] = useState<"ceoReject" | "rejectReceipt" | null>(null);
+  const [rejecting, setRejecting] = useState<"ceoReject" | "rejectReceipt" | "reject" | "cancelRequest" | null>(null);
   const [reason, setReason] = useState("");
 
   const status = tx.status ?? "COMPLETED";
-  if (status !== "PENDING_CEO_APPROVAL" && status !== "PENDING_RECEIPT") return null;
+  const onPath = !!tx.approvalKind;
+  const isRequesterOf = !!tx.createdByUserId && tx.createdByUserId === user?.id;
+  // A paid-out disbursement can be asked to be undone by whoever ordered it or by
+  // the boxes manager; it stays COMPLETED (the money is out) through four new
+  // signatures, and a refused request can be asked again (a new attempt).
+  const canAskCancel = status === "COMPLETED" && !onPath && tx.transactionType === "DISBURSEMENT"
+    && (isRequesterOf || isAdmin() || hasPermission(PERMISSIONS.CASHBOX.BOXES_MANAGE));
+  if (!onPath && !canAskCancel && status !== "PENDING_CEO_APPROVAL" && status !== "PENDING_RECEIPT") return null;
 
   const canCeo = isAdmin() || hasPermission(PERMISSIONS.CASHBOX.CEO_APPROVE);
   const canManage = isAdmin() || hasPermission(PERMISSIONS.CASHBOX.BOXES_MANAGE);
@@ -100,7 +114,27 @@ export function CashTxActions({ tx }: { tx: CashTransaction }) {
   const btn = "h-7 gap-1 px-2 text-xs";
   return (
     <div className="flex flex-wrap items-center gap-1">
-      {status === "PENDING_CEO_APPROVAL" && canCeo && (
+      {/* The 4-signature path: the server says whose turn it is. */}
+      {onPath && tx.isMyTurn && (
+        <>
+          <Button size="sm" className={cn(btn, "bg-emerald-600 text-white hover:bg-emerald-700")} disabled={busy}
+            onClick={() => decide.mutate({ action: "approve", id: tx.id })}>
+            {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} موافقة
+          </Button>
+          <Button size="sm" variant="outline" className={cn(btn, "text-destructive hover:text-destructive")} disabled={busy}
+            onClick={() => setRejecting("reject")}>
+            <X className="h-3 w-3" /> رفض
+          </Button>
+        </>
+      )}
+      {canAskCancel && (
+        <Button size="sm" variant="ghost" className={cn(btn, "text-muted-foreground")} disabled={busy}
+          onClick={() => setRejecting("cancelRequest")}>
+          <Ban className="h-3 w-3" /> طلب إلغاء
+        </Button>
+      )}
+      {/* Older transactions held for the CEO alone, before the path existed. */}
+      {!onPath && status === "PENDING_CEO_APPROVAL" && canCeo && (
         <>
           <Button size="sm" className={cn(btn, "bg-emerald-600 text-white hover:bg-emerald-700")} disabled={busy}
             onClick={() => decide.mutate({ action: "ceoApprove", id: tx.id })}>
@@ -124,7 +158,8 @@ export function CashTxActions({ tx }: { tx: CashTransaction }) {
           </Button>
         </>
       )}
-      {isRequester && (
+      {/* Withdraw (سحب): only before it is paid out, by the requester alone — no reason, no signatures. */}
+      {isRequester && tx.approvalKind !== "CANCELLATION" && status !== "COMPLETED" && (
         <Button size="sm" variant="ghost" className={cn(btn, "text-muted-foreground")} disabled={busy}
           onClick={() => {
             if (window.confirm("إلغاء هذه الحركة؟ إن كان المبلغ قد سُلّم فعلاً فلا تلغِها — اطلب من المستلم تأكيدها أو رفضها.")) {
@@ -138,11 +173,17 @@ export function CashTxActions({ tx }: { tx: CashTransaction }) {
       <Dialog open={!!rejecting} onOpenChange={(o) => { if (!o && !busy) { setRejecting(null); setReason(""); } }}>
         <DialogContent className="sm:max-w-md" dir="rtl">
           <DialogHeader>
-            <DialogTitle>{rejecting === "ceoReject" ? "رفض أمر الصرف" : "المبلغ لم يصل"}</DialogTitle>
+            <DialogTitle>
+              {rejecting === "ceoReject" || rejecting === "reject" ? (tx.approvalKind === "CANCELLATION" ? "رفض طلب الإلغاء" : "رفض أمر الصرف")
+                : rejecting === "cancelRequest" ? "طلب إلغاء أمر صرف منفّذ"
+                : "المبلغ لم يصل"}
+            </DialogTitle>
             <DialogDescription>
-              {rejecting === "ceoReject"
-                ? "لن يُصرف المبلغ، ويُبلَّغ من طلبه بالسبب."
-                : "لن يدخل المبلغ رصيد الصندوق. في التسليم والتعبئة يعود للصندوق المرسِل تلقائياً."}
+              {rejecting === "ceoReject" || rejecting === "reject"
+                ? "يتوقف المسار عند هذه الخطوة، ويُبلَّغ من طلبه بالسبب."
+                : rejecting === "cancelRequest"
+                  ? "يمر الطلب على نفس التوقيعات. لا يتغير شيء قبل اكتمالها."
+                  : "لن يدخل المبلغ رصيد الصندوق. في التسليم والتعبئة يعود للصندوق المرسِل تلقائياً."}
             </DialogDescription>
           </DialogHeader>
           <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="السبب (إلزامي)" />
@@ -150,7 +191,7 @@ export function CashTxActions({ tx }: { tx: CashTransaction }) {
             <Button variant="outline" disabled={busy} onClick={() => { setRejecting(null); setReason(""); }}>تراجع</Button>
             <Button variant="destructive" disabled={busy || !reason.trim()} onClick={submitReject}>
               {busy && <Loader2 className="me-1.5 h-4 w-4 animate-spin" />}
-              تأكيد الرفض
+              {rejecting === "cancelRequest" ? "إرسال الطلب" : "تأكيد الرفض"}
             </Button>
           </DialogFooter>
         </DialogContent>

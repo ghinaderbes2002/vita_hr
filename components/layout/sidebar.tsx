@@ -103,6 +103,8 @@ interface NavItem {
   showForDepartments?: string[];
   /** إظهار العنصر دائماً إذا كود المسمى الوظيفي ضمن القائمة */
   showForJobTitleCodes?: string[];
+  /** إظهار العنصر أيضاً (أو) لأصحاب هذه المسميات — بخلاف showForJobTitleCodes لا يُلغي الصلاحيات */
+  alsoForJobTitleCodes?: string[];
   /** إخفاء العنصر إذا كود المسمى الوظيفي ضمن القائمة — يتقدّم على الصلاحيات و showForRoles */
   hiddenForJobTitleCodes?: string[];
   /** صلاحية تُلغي الإخفاء أعلاه: من يملكها يرى العنصر مهما كان مسماه الوظيفي */
@@ -415,6 +417,13 @@ const navigation: NavItem[] = [
     icon: Banknote,
     separator: true,
     children: [
+      // أوامر الصرف الواقفة على توقيعي: المسؤول المالي والمحاسب بمسمّاهما الوظيفي،
+      // والمدير التنفيذي وطالبو الأوامر بصلاحياتهم.
+      {
+        title: "nav.cashboxApprovals", href: "/cashbox/approvals", icon: ClipboardCheck,
+        permissions: ["cashbox.ceo-approve", "cashbox.transactions.create", "cashbox.transactions.read", "cashbox.my_box.read", "cashbox.boxes.read"],
+        alsoForJobTitleCodes: ["VTX-JTL-000009", "VTX-JTL-000046"],
+      },
       { title: "nav.cashboxMyBox", href: "/cashbox/my-box", icon: WalletCards, permission: "cashbox.my_box.read" },
       { title: "nav.cashboxBoxes", href: "/cashbox", icon: Wallet, permission: "cashbox.boxes.read" },
       { title: "nav.cashboxTransactions", href: "/cashbox/transactions", icon: ArrowLeftRight, permission: "cashbox.transactions.read" },
@@ -591,6 +600,7 @@ export function Sidebar() {
         "/cashbox/counts",
         "/cashbox/currencies",
         "/cashbox/my-box",
+        "/cashbox/approvals",
       ];
 
       // If current path is a known sub-route, don't match parent
@@ -634,6 +644,8 @@ export function Sidebar() {
     if (item.clinicalStaff === "exclude" && isAdmin()) return false;
     // المحصور بأدوار لا تفتحه أي صلاحية
     if (item.requiredRoles && !isAdmin() && !item.requiredRoles.some((role) => hasRole(role))) return false;
+    // مسمى وظيفي يفتح العنصر إلى جانب صلاحياته (لا بدلاً منها)
+    if (item.alsoForJobTitleCodes && jobTitles.hasAny(item.alsoForJobTitleCodes)) return true;
     // إذا العنصر مجبر على الظهور لدور معين، نظهره — حتى لو المستخدم عنده كمان
     // دور تاني مدرج بـ hiddenForRoles (شخص ممكن يكون عنده أكتر من دور)
     if (item.showForRoles && item.showForRoles.some((role) => hasRole(role))) return true;

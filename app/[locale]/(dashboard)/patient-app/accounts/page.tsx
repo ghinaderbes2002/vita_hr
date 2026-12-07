@@ -1,5 +1,6 @@
 "use client";
 
+import { CopyButton } from "@/components/shared/copy-button";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Plus, Search, Settings2, Smartphone } from "lucide-react";
@@ -140,7 +141,13 @@ export default function PatientAppAccountsPage() {
                         <p className="text-xs text-muted-foreground" dir="ltr">#{a.patient.patientNumber}</p>
                       )}
                     </TableCell>
-                    <TableCell className="font-mono text-sm" dir="ltr">{a.username}</TableCell>
+                    <TableCell className="text-sm">
+                      {/* Sent to the patient as is — dir="auto" keeps an Arabic name readable. */}
+                      <span className="inline-flex items-center gap-1">
+                        <span className="font-mono" dir="auto">{a.username}</span>
+                        <CopyButton value={a.username} label="نسخ اسم المستخدم" />
+                      </span>
+                    </TableCell>
                     <TableCell className="text-sm" dir="ltr">{a.patient?.phone ?? "—"}</TableCell>
                     <TableCell>
                       <Badge

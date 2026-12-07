@@ -301,7 +301,7 @@
     "loadFailed": "Couldn't load WhatsApp status",
     "qrTitle": "Link code",
     "linked": "The number is linked and working",
-    "waitingQr": "Waiting for a QR code from the server...",
+    "waitingQr": "Connecting… a QR code will appear in a few seconds",
     "generatingQr": "Generating a new QR code — this can take a few seconds...",
     "step1": "Open WhatsApp on the company phone",
     "step2": "Settings → Linked devices",
@@ -436,6 +436,7 @@
     "cashboxTransactions": "Transactions",
     "cashboxCounts": "Counts",
     "cashboxCurrencies": "Cash Currencies",
+    "cashboxApprovals": "Awaiting your approval",
     "warehouseSetup": "Master Data",
     "clinicReferrals": "Referral Sources",
     "clinicSales": "Sales Department",
@@ -6668,6 +6669,7 @@
       "deleteFailed": "Delete failed",
       "accountCreated": "App account created",
       "accountCreateFailed": "Failed to create account",
+      "usernameTaken": "This username is already taken (spacing and letter variants count as the same), choose another",
       "passwordChanged": "Password changed",
       "accountUpdated": "Account updated",
       "accountUpdateFailed": "Failed to update account",
@@ -6728,7 +6730,8 @@
       "saveStatus": "Save status",
       "statusHint": "Inactive or blocked accounts can't sign in to the app.",
       "newPassword": "Set a new password",
-      "changePassword": "Change"
+      "changePassword": "Change",
+      "passwordChangeSignsOut": "Changing the password or deactivating the account signs the patient out of the app; they will need to log in again."
     },
     "taxonomy": {
       "deleteTitle": "Delete item",

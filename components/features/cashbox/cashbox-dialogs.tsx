@@ -255,7 +255,7 @@ function CashTransactionForm({
   const [clientKind, setClientKind] = useState<ClientKind>("patient");
   const [clientId, setClientId] = useState("");
   // Disbursement only: held for the CEO instead of paid out now.
-  const [needsCeo, setNeedsCeo] = useState(false);
+  const [askCeo, setAskCeo] = useState(false);
 
   // The money leaves this box: the picked box, or for a refill the main box.
   // Money coming in (receipt, deposit) has no balance to check against.
@@ -268,6 +268,11 @@ function CashTransactionForm({
   const amountNumber = positive(amount);
   // The server refuses a balance below zero; the same check, said up front.
   const exceeds = available !== undefined && amountNumber !== undefined && amountNumber > available;
+  // At or over the currency's threshold the server holds it for the CEO anyway;
+  // the form says so and ticks the box itself.
+  const ceoThreshold = currencies.find((c) => c.id === currencyId)?.ceoApprovalThreshold ?? null;
+  const overThreshold = type === "DISBURSEMENT" && ceoThreshold != null && amountNumber !== undefined && amountNumber >= ceoThreshold;
+  const needsCeo = askCeo || overThreshold;
 
   const valid = !!boxId && !!currencyId && amountNumber !== undefined && !!reason.trim() && !exceeds &&
     (type !== "DISBURSEMENT" || payee === "general" || (payee === "employee" ? !!employeeId : !!payeeCustomerId)) &&
@@ -410,12 +415,22 @@ function CashTransactionForm({
 
         {type === "DISBURSEMENT" && (
           <label className="flex cursor-pointer items-start gap-2 rounded-md border bg-muted/30 p-3">
-            <Checkbox checked={needsCeo} onCheckedChange={(v) => setNeedsCeo(v === true)} className="mt-0.5" />
+            <Checkbox checked={needsCeo} disabled={overThreshold} onCheckedChange={(v) => setAskCeo(v === true)} className="mt-0.5" />
             <span className="space-y-0.5">
               <span className="block text-sm font-medium">يحتاج موافقة المدير التنفيذي</span>
               <span className="block text-xs text-muted-foreground">
-                لن يُصرف المبلغ الآن. يُرسل للمدير التنفيذي، ويُصرف عند موافقته، ويصلك إشعار بقراره.
+                لن يُصرف المبلغ الآن. يمر على أربعة توقيعات: المسؤول المالي، ثم المدير التنفيذي، ثم توقيعك أنت، ثم المحاسب — ويُصرف عند التوقيع الأخير.
               </span>
+              {overThreshold && (
+                <span className="block text-xs font-medium text-amber-700 dark:text-amber-400">
+                  إجباري: المبلغ يبلغ حدّ موافقة المدير التنفيذي لهذه العملة ({fmt.money(ceoThreshold, currencyCode)}).
+                </span>
+              )}
+              {!overThreshold && ceoThreshold != null && (
+                <span className="block text-xs text-muted-foreground">
+                  اختياري لهذا المبلغ — يُصرف مباشرة ما لم تحدّده. يصبح إجبارياً من {fmt.money(ceoThreshold, currencyCode)} فما فوق.
+                </span>
+              )}
             </span>
           </label>
         )}

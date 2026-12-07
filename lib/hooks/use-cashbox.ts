@@ -46,6 +46,9 @@ export function useCashCurrencies() {
 export function useCreateCashCurrency() {
   return useCashMutation(cashboxApi.createCurrency, [K.currencies], "created");
 }
+export function useUpdateCashCurrencyThreshold() {
+  return useCashMutation(cashboxApi.updateCurrencyThreshold, [K.currencies], "saved");
+}
 
 // ── Boxes ──
 export function useCashBoxes(enabled = true) {
@@ -145,7 +148,11 @@ export type CashDecision =
   | { action: "ceoReject"; id: string; reason: string }
   | { action: "cancel"; id: string }
   | { action: "confirmReceipt"; id: string }
-  | { action: "rejectReceipt"; id: string; reason: string };
+  | { action: "rejectReceipt"; id: string; reason: string }
+  /** The 4-signature path: sign or refuse the current step, or ask to undo a paid-out one. */
+  | { action: "approve"; id: string }
+  | { action: "reject"; id: string; reason: string }
+  | { action: "cancelRequest"; id: string; reason: string };
 
 export function useCashDecision() {
   return useCashMutation(
@@ -156,11 +163,34 @@ export function useCashDecision() {
         case "cancel": return cashboxApi.cancel(d.id);
         case "confirmReceipt": return cashboxApi.confirmReceipt(d.id);
         case "rejectReceipt": return cashboxApi.rejectReceipt(d.id, d.reason);
+        case "approve": return cashboxApi.approve(d.id);
+        case "reject": return cashboxApi.reject(d.id, d.reason);
+        case "cancelRequest": return cashboxApi.cancelRequest(d.id, d.reason);
       }
     },
     [K.transactions, K.balances, K.pending],
     "done",
   );
+}
+
+/** One transaction with its approval path — the page a notification opens. */
+export function useCashTransaction(id: string) {
+  return useQuery({
+    queryKey: [K.transactions, "one", id],
+    queryFn: () => cashboxApi.getTransaction(id),
+    enabled: !!id,
+    retry: false,
+  });
+}
+
+/** What waits on the viewer's signature now; no permission needed. */
+export function useCashPendingMyApproval(enabled = true) {
+  return useQuery({
+    queryKey: [K.transactions, "pending-my-approval"],
+    queryFn: cashboxApi.getPendingMyApproval,
+    enabled,
+    refetchInterval: 60_000,
+  });
 }
 
 /** Coming in / gone out but not confirmed yet, per currency. */

@@ -1,5 +1,6 @@
 "use client";
 
+import { CopyButton } from "@/components/shared/copy-button";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { KeyRound, Loader2 } from "lucide-react";
@@ -74,7 +75,10 @@ function ManageAccountBody({
     <div className="space-y-5 py-2">
       <div className="rounded-lg border bg-muted/30 px-3 py-2">
         {patientName && <p className="font-medium">{patientName}</p>}
-        <p className="font-mono text-sm text-muted-foreground" dir="ltr">{account.username}</p>
+        <div className="flex items-center gap-1">
+          <p className="font-mono text-sm text-muted-foreground" dir="auto">{account.username}</p>
+          <CopyButton value={account.username} label="نسخ اسم المستخدم" />
+        </div>
       </div>
 
       <div className="space-y-1.5">
@@ -123,6 +127,7 @@ function ManageAccountBody({
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">{tc("minPassword", { min: MIN_ACCOUNT_PASSWORD })}</p>
+        <p className="text-xs text-muted-foreground">{t("passwordChangeSignsOut")}</p>
       </div>
     </div>
   );
