@@ -361,7 +361,7 @@ export default function JustificationDetailPage() {
               </div>
             )}
             {reviewType === "hr" && (
-              <HrReviewExtras employeeId={item.employeeId} decision={decision} value={extras} onChange={setExtras} warningsCount={item.warningsCount} />
+              <HrReviewExtras employeeId={item.employeeId} decision={decision} value={extras} onChange={setExtras} warningsCount={item.warningsCount} justificationType={item.justificationType} />
             )}
             <div className="space-y-2">
               <Label>{t("attendance.alertFields.managerNotes")}</Label>

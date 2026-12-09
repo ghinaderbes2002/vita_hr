@@ -105,8 +105,8 @@ export interface HrReviewJustificationData extends Omit<ReviewJustificationData,
    * APPROVE_WITH_DEDUCTION only. ANNUAL_LEAVE takes `leaveDays` off the annual
    * balance *instead of* the time deduction; left out, the time is deducted as before.
    */
-  deductFrom?: "SALARY" | "ANNUAL_LEAVE";
-  /** With ANNUAL_LEAVE only — exactly 1 or 0.5. */
+  deductFrom?: "SALARY" | "ANNUAL_LEAVE" | "SICK_LEAVE";
+  /** With ANNUAL_LEAVE / SICK_LEAVE only — exactly 1 or 0.5. */
   leaveDays?: 1 | 0.5;
   /** Any of the three decisions. A failed warning never undoes the decision. */
   issueWarning?: boolean;
@@ -114,9 +114,8 @@ export interface HrReviewJustificationData extends Omit<ReviewJustificationData,
   warningReason?: string;
 }
 
-/** The employee's annual balance this year, shown before a leave deduction. */
-export interface JustificationLeaveBalance {
-  year: number;
+/** One leave balance (annual or sick) for this year, shown before a leave deduction. */
+export interface LeaveBalanceSlice {
   hasBalance: boolean;
   totalDays?: number;
   usedDays?: number;
@@ -125,9 +124,45 @@ export interface JustificationLeaveBalance {
   available: number;
 }
 
+/** The top-level fields are the annual balance (kept for compatibility); `annual` and `sick` are the split. */
+export interface JustificationLeaveBalance extends LeaveBalanceSlice {
+  year: number;
+  annual: LeaveBalanceSlice;
+  sick: LeaveBalanceSlice;
+}
+
+/** Alert types the list can be filtered by; anything else is a 400. */
+export const FILTERABLE_ALERT_TYPES = [
+  "LATE", "EARLY_LEAVE", "ABSENT", "MISSING_CLOCK_IN", "MISSING_CLOCK_OUT", "ANOMALY_NO_STAMP",
+] as const;
+
+export interface BulkReviewData {
+  ids: string[];
+  decision: HrDecision;
+  notesAr?: string;
+}
+
+export interface BulkReviewResult {
+  results: { id: string; ok: boolean; code?: string; message?: string }[];
+  total: number;
+  succeeded: number;
+  failed: number;
+}
+
+/** Pending justifications per employee. Minutes are what is still up for deduction, not total lateness. */
+export interface JustificationPendingSummaryRow {
+  employee: { id: string; employeeNumber: string; firstNameAr: string; lastNameAr: string };
+  count: number;
+  latePendingMinutes: number;
+  earlyLeavePendingMinutes: number;
+  warningsCount: number;
+}
+
 export interface JustificationQueryParams {
   employeeId?: string;
   status?: JustificationStatus;
+  /** Comma-separated, e.g. "LATE,EARLY_LEAVE". */
+  alertType?: string;
   dateFrom?: string;
   dateTo?: string;
   page?: number;
@@ -175,7 +210,35 @@ export const attendanceJustificationsApi = {
   leaveBalance: async (employeeId: string): Promise<JustificationLeaveBalance> => {
     const response = await apiClient.get(`/attendance-justifications/leave-balance/${employeeId}`);
     const d = response.data?.data ?? response.data;
-    return { ...d, available: Number(d?.available ?? 0), hasBalance: !!d?.hasBalance };
+    const slice = (s: any): LeaveBalanceSlice => ({ ...s, available: Number(s?.available ?? 0), hasBalance: !!s?.hasBalance });
+    const top = slice(d);
+    // Older responses carry the annual balance at the top level only.
+    return { ...top, year: d?.year, annual: d?.annual ? slice(d.annual) : top, sick: slice(d?.sick) };
+  },
+
+  /** HR decision on up to 100 at once, run one after another on the server. Salary deduction only. */
+  bulkHrReview: async (data: BulkReviewData): Promise<BulkReviewResult> => {
+    const response = await apiClient.patch("/attendance-justifications/bulk-hr-review", data);
+    return response.data?.data ?? response.data;
+  },
+
+  /** Manager decision (APPROVE / REJECT) on up to 100 at once. */
+  bulkManagerReview: async (data: BulkReviewData): Promise<BulkReviewResult> => {
+    const response = await apiClient.patch("/attendance-justifications/bulk-manager-review", data);
+    return response.data?.data ?? response.data;
+  },
+
+  /** Sorted by count, descending. */
+  pendingSummary: async (
+    params: { status?: JustificationStatus; alertType?: string },
+    scope: "all" | "my-team",
+  ): Promise<JustificationPendingSummaryRow[]> => {
+    const path = scope === "my-team"
+      ? "/attendance-justifications/my-team/pending-summary"
+      : "/attendance-justifications/pending-summary";
+    const response = await apiClient.get(path, { params });
+    const d = response.data?.data ?? response.data;
+    return Array.isArray(d) ? d : d?.items ?? [];
   },
 
   // HR review
