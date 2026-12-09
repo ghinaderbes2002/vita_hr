@@ -386,7 +386,10 @@ const navigation: NavItem[] = [
     separator: true,
     children: [
       { title: "nav.warehouseStock", href: "/warehouse/stock", icon: Package, permission: "warehouse.stock.read" },
-      { title: "nav.warehouseMaterialRequests", href: "/warehouse/material-requests", icon: ClipboardList, permissions: ["warehouse.material_requests.read", "warehouse.material_requests.read_own"] },
+      // Only for whoever reads every request; an employee asking for their own
+      // reaches the page from the "طلب مواد" card on "طلب جديد", so the
+      // warehouse section stays out of their menu.
+      { title: "nav.warehouseMaterialRequests", href: "/warehouse/material-requests", icon: ClipboardList, permission: "warehouse.material_requests.read" },
       { title: "nav.warehouseUnidentifiedParts", href: "/warehouse/unidentified-parts", icon: PackageSearch, permission: "warehouse.unidentified_parts.manage" },
       { title: "nav.warehousePurchaseInvoices", href: "/warehouse/purchase-invoices", icon: Receipt, permission: "warehouse.purchase_invoices.read" },
       { title: "nav.warehouseTransfers", href: "/warehouse/transfers", icon: ArrowLeftRight, permission: "warehouse.transfers.read" },

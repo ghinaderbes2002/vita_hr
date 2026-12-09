@@ -133,6 +133,10 @@ export interface MaterialRequestLine {
   approvedQty?: Dec | null;
   issuedQty?: Dec | null;
   item?: ItemRef | null;
+  /** Set when the approver swapped the item: the name of the one first requested. */
+  originalItemName?: string | null;
+  /** Set on a line the approver added (not part of the original request). */
+  addedByUserId?: string | null;
 }
 
 export interface MaterialRequest {
@@ -147,7 +151,25 @@ export interface MaterialRequest {
   notes?: string | null;
   rejectionReason?: string | null;
   items: MaterialRequestLine[];
+  /** When / by whom the approver last revised the request's lines. */
+  editedAt?: string | null;
+  editedByUserId?: string | null;
   createdAt: string;
+}
+
+/**
+ * The approver's corrections to a SUBMITTED request: swap a line's item
+ * (lineId is the line's own id, not the item's), and add lines. Nothing is
+ * removed and no existing quantity changes here.
+ */
+export interface MaterialRequestOptions {
+  warehouses: WarehouseRef[];
+  items: ItemRef[];
+}
+
+export interface ReviseMaterialRequestDto {
+  updates?: { lineId: string; itemId: string }[];
+  additions?: { itemId: string; requestedQty: number }[];
 }
 
 export interface CreateMaterialRequestDto {
@@ -156,7 +178,8 @@ export interface CreateMaterialRequestDto {
   referenceId?: string;
   departmentId?: string;
   notes?: string;
-  items: { itemId: string; requestedQty: number }[];
+  /** Optional when notes are filled; one of the two is needed (ITEMS_OR_NOTES_REQUIRED). */
+  items?: { itemId: string; requestedQty: number }[];
 }
 
 // ── Purchase invoices ──
@@ -572,6 +595,29 @@ export const warehouseOpsApi = {
     items?: { itemId: string; approvedQty: number }[],
   ): Promise<MaterialRequest> => {
     const { data } = await apiClient.post(`${base}/material-requests/${id}/approve`, items ? { items } : {});
+    return unwrap(data);
+  },
+
+  /**
+   * What the request form offers to someone without the warehouse pages'
+   * permissions (material_requests.create alone): active warehouses, and the
+   * items of the chosen one. null until the API has the route (404).
+   */
+  getMaterialRequestOptions: async (warehouseId?: string): Promise<MaterialRequestOptions | null> => {
+    try {
+      const { data } = await apiClient.get(`${base}/material-requests/options`, {
+        params: warehouseId ? { warehouseId } : undefined,
+      });
+      const d = unwrap<Partial<MaterialRequestOptions>>(data);
+      return { warehouses: d?.warehouses ?? [], items: d?.items ?? [] };
+    } catch (e) {
+      if ((e as { response?: { status?: number } })?.response?.status === 404) return null;
+      throw e;
+    }
+  },
+
+  reviseMaterialRequest: async (id: string, dto: ReviseMaterialRequestDto): Promise<MaterialRequest> => {
+    const { data } = await apiClient.patch(`${base}/material-requests/${id}/revise`, dto);
     return unwrap(data);
   },
 

@@ -151,7 +151,12 @@ function MaterialRequestsContent() {
                   <TableCell className="font-mono text-sm">{refNo(r)}</TableCell>
                   <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{fmt.dateTime(r.createdAt)}</TableCell>
                   <TableCell>{warehouseName(r.warehouseId, r.warehouse)}</TableCell>
-                  <TableCell className="text-sm">{r.items?.length ?? "—"}</TableCell>
+                  <TableCell className="text-sm">
+                    {r.items?.length
+                      ? r.items.length
+                      // A request written in its notes, with no item picked.
+                      : r.notes ? <span className="text-muted-foreground" title={r.notes}>ملاحظات فقط</span> : "—"}
+                  </TableCell>
                   <TableCell><StatusBadge status={r.status} /></TableCell>
                   <TableCell>
                     <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t("common.view")}>

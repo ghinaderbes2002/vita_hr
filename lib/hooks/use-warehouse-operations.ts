@@ -6,6 +6,7 @@ import {
   AdjustStockDto,
   SetMinStockDto,
   CreateMaterialRequestDto,
+  ReviseMaterialRequestDto,
   MaterialRequestStatus,
   CreatePurchaseInvoiceDto,
   ApprovePurchaseInvoiceDto,
@@ -143,6 +144,14 @@ export function useApproveMaterialRequest() {
     // Approval reserves stock.
     [K.materialRequests, K.stock],
     "approved",
+  );
+}
+
+export function useReviseMaterialRequest() {
+  return useOpMutation(
+    ({ id, dto }: { id: string; dto: ReviseMaterialRequestDto }) => warehouseOpsApi.reviseMaterialRequest(id, dto),
+    [K.materialRequests],
+    "saved",
   );
 }
 

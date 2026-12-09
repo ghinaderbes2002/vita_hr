@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { CalendarDays, FileText, ShieldAlert, Wrench } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { CalendarDays, ClipboardList, FileText, ShieldAlert, Wrench } from "lucide-react";
+import { usePermissions } from "@/lib/hooks/use-permissions";
+import { PERMISSIONS } from "@/lib/permissions/catalog";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { PageHeader } from "@/components/shared/page-header";
 import {
@@ -19,6 +21,12 @@ import { CreateLeaveRequestData, CreateHourlyLeaveData } from "@/lib/api/leave-r
 export default function NewRequestChoicePage() {
   const t = useTranslations();
   const router = useRouter();
+  const locale = useLocale();
+  const { hasPermission, isAdmin } = usePermissions();
+  // The same permissions that open the material requests page.
+  const canMaterialRequests = isAdmin()
+    || hasPermission(PERMISSIONS.WAREHOUSE_MATERIAL_REQUESTS.READ)
+    || hasPermission(PERMISSIONS.WAREHOUSE_MATERIAL_REQUESTS.READ_OWN);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   const [adminDialogOpen, setAdminDialogOpen] = useState(false);
   const [accidentDialogOpen, setAccidentDialogOpen] = useState(false);
@@ -143,6 +151,27 @@ export default function NewRequestChoicePage() {
           </CardHeader>
           <CardContent />
         </Card>
+
+        {/* طلب مواد — opens the warehouse material requests page */}
+        {canMaterialRequests && (
+          <Card
+            className="cursor-pointer hover:border-emerald-400 hover:shadow-md transition-all"
+            onClick={() => router.push(`/${locale}/warehouse/material-requests`)}
+          >
+            <CardHeader className="flex flex-row items-center gap-4 pb-2">
+              <div className="p-3 rounded-full bg-emerald-100 text-emerald-600">
+                <ClipboardList className="h-6 w-6" />
+              </div>
+              <div>
+                <CardTitle className="text-base">طلب مواد</CardTitle>
+                <CardDescription className="text-xs mt-1">
+                  اطلب مواد أو قطعاً من المستودع
+                </CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent />
+          </Card>
+        )}
       </div>
 
       {/* ديالوق طلب الإجازة */}

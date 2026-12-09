@@ -16,10 +16,11 @@ import { ActionGuard } from "@/components/permissions/action-guard";
 import { PERMISSIONS } from "@/lib/permissions/catalog";
 import {
   useApproveMaterialRequest, useCreateMaterialRequest, useIssueMaterialRequest,
-  useMaterialRequest, useRejectMaterialRequest,
+  useMaterialRequest, useRejectMaterialRequest, useReviseMaterialRequest,
 } from "@/lib/hooks/use-warehouse-operations";
 import { MaterialRequestLine } from "@/lib/api/warehouse-operations";
-import { filledLines, LineDraft, LineItemsEditor, newLine } from "./line-items-editor";
+import { filledLines, ItemCombobox, LineDraft, LineItemsEditor, newLine } from "./line-items-editor";
+import { useEmployeeName } from "@/components/features/cashbox/cashbox-shared";
 import {
   UnavailableItemsNotice, useWarehouseStockItems, WarehouseStockEmpty, WarehouseStockLoading,
 } from "./warehouse-stock-items";
@@ -59,7 +60,9 @@ function MaterialRequestCreateForm({ onDone }: { onDone: () => void }) {
   const stock = useWarehouseStockItems(warehouseId, items, lines);
 
   const valid = filledLines(lines);
-  const canSubmit = !!warehouseId && valid.length > 0 && stock.settled && stock.unavailable.length === 0;
+  // Items or notes — either one is enough (a request can describe what's needed in words).
+  const canSubmit = !!warehouseId && (valid.length > 0 || !!notes.trim())
+    && stock.settled && stock.unavailable.length === 0;
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
@@ -67,7 +70,7 @@ function MaterialRequestCreateForm({ onDone }: { onDone: () => void }) {
       await create.mutateAsync({
         warehouseId,
         ...(notes.trim() ? { notes: notes.trim() } : {}),
-        items: valid.map((l) => ({ itemId: l.itemId, requestedQty: toQty(l.qty)! })),
+        ...(valid.length > 0 ? { items: valid.map((l) => ({ itemId: l.itemId, requestedQty: toQty(l.qty)! })) } : {}),
       });
       onDone();
     } catch {
@@ -89,7 +92,7 @@ function MaterialRequestCreateForm({ onDone }: { onDone: () => void }) {
               options={warehouseOptions(warehouses, true)}
             />
           </Field>
-          <Field label={t("warehouse.shared.items")} required>
+          <Field label={t("warehouse.shared.items")}>
             <WarehouseStockEmpty show={stock.empty} text="لا توجد أصناف في هذا المستودع." />
             <WarehouseStockLoading show={stock.loading} />
             <LineItemsEditor
@@ -101,8 +104,16 @@ function MaterialRequestCreateForm({ onDone }: { onDone: () => void }) {
             <UnavailableItemsNotice items={stock.unavailable} />
           </Field>
           <Field label={t("warehouse.shared.notes")}>
-            <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <Textarea
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="إذا لم تجد الصنف، اكتب هنا ما تحتاجه"
+            />
           </Field>
+          {!!warehouseId && valid.length === 0 && !notes.trim() && (
+            <p className="text-xs text-muted-foreground">أضف صنفاً واحداً على الأقل، أو اكتب ما تحتاجه في الملاحظات.</p>
+          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onDone}>{t("common.cancel")}</Button>
@@ -122,7 +133,8 @@ interface DetailsProps {
 
 // "approve" and "issue" turn the lines into an editable quantity column, so a
 // request can be approved or issued in part.
-type Mode = "view" | "approve" | "issue";
+// "revise": the approver corrects a SUBMITTED request — swaps a line's item, adds lines.
+type Mode = "view" | "approve" | "issue" | "revise";
 
 export function MaterialRequestDetailsDialog({ id, onClose }: DetailsProps) {
   // Keyed by id: opening another request starts in view mode again.
@@ -132,8 +144,14 @@ export function MaterialRequestDetailsDialog({ id, onClose }: DetailsProps) {
 function MaterialRequestDetails({ id, onClose }: DetailsProps) {
   const t = useTranslations();
   const fmt = useWarehouseFormat();
-  const { warehouseName, itemName, itemSku } = useWarehouseLookups();
+  const { warehouseName, itemName, itemSku, items } = useWarehouseLookups();
   const { data: request, isLoading } = useMaterialRequest(id ?? "");
+  const nameOfUser = useEmployeeName();
+  const revise = useReviseMaterialRequest();
+  // Revise mode: the new item per line id, and the lines being added.
+  const [swaps, setSwaps] = useState<Record<string, string>>({});
+  const [additions, setAdditions] = useState<LineDraft[]>(() => [newLine()]);
+  const addStock = useWarehouseStockItems(request?.warehouseId ?? "", items, additions);
 
   const approve = useApproveMaterialRequest();
   const reject = useRejectMaterialRequest();
@@ -148,6 +166,12 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
 
   const startMode = (next: Mode) => {
     if (!request) return;
+    if (next === "revise") {
+      setSwaps({});
+      setAdditions([newLine()]);
+      setMode("revise");
+      return;
+    }
     setQtys(Object.fromEntries(request.items.map((l) => [
       l.itemId,
       String(next === "approve" ? Number(l.requestedQty) : remainingToIssue(l)),
@@ -155,8 +179,31 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
     setMode(next);
   };
 
+  const reviseUpdates = (request?.items ?? [])
+    .filter((l) => l.id && swaps[l.id] && swaps[l.id] !== l.itemId)
+    .map((l) => ({ lineId: l.id!, itemId: swaps[l.id!] }));
+  const reviseAdditions = filledLines(additions).map((l) => ({ itemId: l.itemId, requestedQty: toQty(l.qty)! }));
+  const canSaveRevision = (reviseUpdates.length > 0 || reviseAdditions.length > 0)
+    && addStock.settled && addStock.unavailable.length === 0;
+
   const handleConfirm = async () => {
     if (!request) return;
+    if (mode === "revise") {
+      if (!canSaveRevision) return;
+      try {
+        await revise.mutateAsync({
+          id: request.id,
+          dto: {
+            ...(reviseUpdates.length ? { updates: reviseUpdates } : {}),
+            ...(reviseAdditions.length ? { additions: reviseAdditions } : {}),
+          },
+        });
+        setMode("view");
+      } catch {
+        // Error handled by mutation
+      }
+      return;
+    }
     // A blank or zero quantity leaves that line out of this round.
     const entries = request.items
       .map((l) => ({ itemId: l.itemId, qty: toQty(qtys[l.itemId] ?? "") }))
@@ -183,7 +230,7 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
   const status = request?.status;
   const canApprove = status === "SUBMITTED";
   const canIssue = status === "APPROVED" || status === "PARTIALLY_APPROVED" || status === "PARTIALLY_ISSUED";
-  const busy = approve.isPending || issue.isPending;
+  const busy = approve.isPending || issue.isPending || revise.isPending;
 
   return (
     <>
@@ -221,12 +268,22 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
                 {request.rejectionReason && (
                   <DetailItem label={t("warehouse.shared.reason")}>{request.rejectionReason}</DetailItem>
                 )}
+                {request.editedAt && (
+                  <DetailItem label="عُدّل الطلب">
+                    {fmt.dateTime(request.editedAt)}
+                    {request.editedByUserId && (
+                      <span className="block text-xs text-muted-foreground">{nameOfUser(request.editedByUserId)}</span>
+                    )}
+                  </DetailItem>
+                )}
               </div>
 
               {mode !== "view" && (
                 <p className="rounded-lg border bg-muted/50 p-3 text-sm text-muted-foreground">
                   {mode === "approve"
                     ? t("warehouse.materialRequests.approveHint")
+                    : mode === "revise"
+                    ? "صحّح صنف أي بند إذا طُلب صنف خاطئ، أو أضف بنوداً ناقصة. لا يمكن حذف بند ولا تغيير كميته هنا — الكمية تُحدَّد عند الاعتماد."
                     : t("warehouse.materialRequests.issueHint")}
                 </p>
               )}
@@ -253,8 +310,25 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
                       return (
                         <TableRow key={l.id ?? l.itemId}>
                           <TableCell className="font-medium">
-                            {itemName(l.itemId, l.item)}
-                            <p className="font-mono text-xs text-muted-foreground">{itemSku(l.itemId, l.item)}</p>
+                            {mode === "revise" && l.id ? (
+                              <ItemCombobox
+                                items={items}
+                                value={swaps[l.id] ?? l.itemId}
+                                onChange={(v) => setSwaps((s) => ({ ...s, [l.id!]: v }))}
+                                className="min-w-56"
+                              />
+                            ) : (
+                              <>
+                                {itemName(l.itemId, l.item)}
+                                <p className="font-mono text-xs text-muted-foreground">{itemSku(l.itemId, l.item)}</p>
+                              </>
+                            )}
+                            {l.originalItemName && (
+                              <p className="text-xs font-normal text-amber-700">عُدّل من: {l.originalItemName}</p>
+                            )}
+                            {l.addedByUserId && (
+                              <p className="text-xs font-normal text-blue-700">أضافه {nameOfUser(l.addedByUserId)}</p>
+                            )}
                           </TableCell>
                           <TableCell>{fmt.qty(l.requestedQty)}</TableCell>
                           <TableCell>{mode === "approve" ? input : fmt.qty(l.approvedQty)}</TableCell>
@@ -265,6 +339,19 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
                   </TableBody>
                 </Table>
               </div>
+
+              {mode === "revise" && (
+                <Field label="إضافة بنود">
+                  <WarehouseStockLoading show={addStock.loading} />
+                  <LineItemsEditor
+                    lines={additions}
+                    onChange={setAdditions}
+                    items={addStock.offeredItems}
+                    qtyLabel={t("warehouse.materialRequests.requestedQty")}
+                  />
+                  <UnavailableItemsNotice items={addStock.unavailable} />
+                </Field>
+              )}
             </div>
           )}
 
@@ -279,6 +366,7 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
                       <Button variant="destructive" onClick={() => setRejectOpen(true)}>
                         {t("warehouse.shared.reject")}
                       </Button>
+                      <Button variant="outline" onClick={() => startMode("revise")}>تعديل الطلب</Button>
                       <Button onClick={() => startMode("approve")}>{t("warehouse.shared.approve")}</Button>
                     </>
                   )}
@@ -290,9 +378,11 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
             ) : (
               <>
                 <Button variant="outline" onClick={() => setMode("view")}>{t("common.cancel")}</Button>
-                <Button onClick={handleConfirm} disabled={busy}>
+                <Button onClick={handleConfirm} disabled={busy || (mode === "revise" && !canSaveRevision)}>
                   {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {mode === "approve" ? t("warehouse.shared.approve") : t("warehouse.materialRequests.issue")}
+                  {mode === "approve" ? t("warehouse.shared.approve")
+                    : mode === "revise" ? "حفظ التعديل"
+                    : t("warehouse.materialRequests.issue")}
                 </Button>
               </>
             )}
