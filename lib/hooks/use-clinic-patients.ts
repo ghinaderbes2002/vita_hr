@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiErrorCode } from "@/lib/api/api-errors";
 import { clinicPatientsApi, CreatePatientDto, UpdatePatientDto, PatientListParams, DocumentType } from "@/lib/api/clinic-patients";
 import { toast } from "sonner";
 
@@ -56,6 +57,25 @@ export function useCheckDuplicate(idNumber: string) {
   });
 }
 
+/** Patients similar to the one being entered (same full name or phone) — for a warning. */
+export function useSimilarPatients(params: { firstName?: string; lastName?: string; phone?: string }) {
+  const firstName = params.firstName?.trim() ?? "";
+  const lastName = params.lastName?.trim() ?? "";
+  const phone = params.phone?.trim() ?? "";
+  // The name is matched whole, so it needs both parts.
+  const byName = !!firstName && !!lastName;
+  const byPhone = phone.replace(/\D/g, "").length >= 7;
+  return useQuery({
+    queryKey: ["clinic-patient-similar", byName ? firstName : "", byName ? lastName : "", byPhone ? phone : ""],
+    queryFn: () => clinicPatientsApi.checkSimilar({
+      ...(byName ? { firstName, lastName } : {}),
+      ...(byPhone ? { phone } : {}),
+    }),
+    enabled: byName || byPhone,
+    staleTime: 30_000,
+  });
+}
+
 export function useCreateClinicPatient() {
   const qc = useQueryClient();
   return useMutation({
@@ -64,7 +84,11 @@ export function useCreateClinicPatient() {
       qc.invalidateQueries({ queryKey: ["clinic-patients"] });
       toast.success("تم تسجيل المريض بنجاح");
     },
-    onError: (e: any) => toast.error(e?.response?.data?.message || "فشل التسجيل"),
+    onError: (e: any) => {
+      // The same patient was just created (a second save): the form opens it instead.
+      if (apiErrorCode(e) === "DUPLICATE_PATIENT") return;
+      toast.error(e?.response?.data?.message || "فشل التسجيل");
+    },
   });
 }
 

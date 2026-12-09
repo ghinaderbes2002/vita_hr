@@ -1,5 +1,7 @@
 "use client";
 
+import { SimilarPatientsAlert } from "@/components/clinic/similar-patients-alert";
+import { apiErrorCode } from "@/lib/api/api-errors";
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -239,7 +241,21 @@ function NewPatientForm() {
       }),
     };
 
-    const patient = await createPatient.mutateAsync(dto);
+    let patient;
+    try {
+      patient = await createPatient.mutateAsync(dto);
+    } catch (e) {
+      // Saved a moment ago (a second click, or a second tab): open that patient.
+      if (apiErrorCode(e) === "DUPLICATE_PATIENT") {
+        const d = (e as { response?: { data?: any } })?.response?.data;
+        const existingId = d?.patientId ?? d?.error?.patientId ?? d?.details?.patientId ?? d?.data?.patientId;
+        if (existingId) {
+          toast.info("هذا المريض سُجّل قبل قليل — فتح ملفه");
+          router.push(`/${locale}/clinic/patients/${existingId}`);
+        }
+      }
+      return;
+    }
 
     // The choice is recorded with or without a signature; unsigned, the
     // patient's name stands in (consentSignedByValue) and no signature image is kept.
@@ -366,6 +382,9 @@ function NewPatientForm() {
                   <Input {...form1.register("idNumber")} />
                 </div>
               </div>
+              {!isDuplicate && (
+                <SimilarPatientsAlert firstName={form1.watch("firstName")} lastName={form1.watch("lastName")} />
+              )}
               {isDuplicate && (
                 <Alert variant="destructive">
                   <AlertCircle className="h-4 w-4" />
@@ -521,6 +540,7 @@ function NewPatientForm() {
                   </Label>
                   <Input dir="ltr" {...form2.register("phone")} placeholder={t("fields.phonePlaceholder")} />
                   {form2.formState.errors.phone && <p className="text-xs text-destructive">{t("validation.required")}</p>}
+                  <SimilarPatientsAlert firstName={s1.firstName} lastName={s1.lastName} phone={form2.watch("phone")} />
                 </div>
                 <div className="space-y-1.5">
                   <Label>{t("fields.whatsapp")}</Label>

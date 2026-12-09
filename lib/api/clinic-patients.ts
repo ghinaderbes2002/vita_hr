@@ -178,6 +178,17 @@ export const cleanIdNumber = (v?: string | null): string => {
   return /^[-–—ـ\s]*$/.test(s) ? "" : s;
 };
 
+export interface SimilarPatient {
+  id: string;
+  patientNumber?: string | null;
+  fullName?: string | null;
+  phone?: string | null;
+  dateOfBirth?: string | null;
+  /** Why it matched. */
+  nameMatch?: boolean;
+  phoneMatch?: boolean;
+}
+
 export interface PatientListParams {
   page?: number;
   limit?: number;
@@ -266,6 +277,17 @@ export const clinicPatientsApi = {
 
   delete: async (id: string): Promise<void> => {
     await apiClient.delete(`/patients/${id}`);
+  },
+
+  /**
+   * Patients like the one being entered: the same full name (both names
+   * needed — matched whole, hamza/taa marbuta/ya folded) or the same phone
+   * (0912… = +963912… = 00963 912…). A warning only — it never errors.
+   */
+  checkSimilar: async (params: { firstName?: string; lastName?: string; phone?: string }): Promise<SimilarPatient[]> => {
+    const { data } = await apiClient.get("/patients/check-duplicate", { params });
+    const d = data?.data ?? data;
+    return Array.isArray(d?.matches) ? d.matches : [];
   },
 
   checkDuplicate: async (idNumber: string): Promise<{ exists: boolean; patientId?: string }> => {
