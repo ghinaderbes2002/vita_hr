@@ -338,8 +338,8 @@ export default function JustificationsPage() {
                     <TableRow>
                       <TableHead>{t("attendance.fields.employee")}</TableHead>
                       <TableHead>عدد التبريرات</TableHead>
-                      <TableHead>تأخير معلّق</TableHead>
-                      <TableHead>انصراف مبكر معلّق</TableHead>
+                      <TableHead>تأخير بانتظار القرار</TableHead>
+                      <TableHead>انصراف مبكر بانتظار القرار</TableHead>
                       <TableHead>إنذارات سابقة</TableHead>
                     </TableRow>
                   </TableHeader>
