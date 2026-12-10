@@ -16,9 +16,11 @@ import { ActionGuard } from "@/components/permissions/action-guard";
 import { PERMISSIONS } from "@/lib/permissions/catalog";
 import {
   useApproveMaterialRequest, useCreateMaterialRequest, useIssueMaterialRequest,
-  useMaterialRequest, useRejectMaterialRequest, useReviseMaterialRequest,
+  useMaterialRequest, useMaterialRequestOptions, useRejectMaterialRequest, useReviseMaterialRequest,
 } from "@/lib/hooks/use-warehouse-operations";
 import { MaterialRequestLine } from "@/lib/api/warehouse-operations";
+import type { Warehouse, WarehouseItem } from "@/lib/api/warehouse";
+import { usePermissions } from "@/lib/hooks/use-permissions";
 import { filledLines, ItemCombobox, LineDraft, LineItemsEditor, newLine } from "./line-items-editor";
 import { useEmployeeName } from "@/components/features/cashbox/cashbox-shared";
 import {
@@ -28,6 +30,16 @@ import {
   DetailItem, DialogLoading, Field, FrozenWarehouseNotice, OptionSelect, ReasonDialog, refNo,
   StatusBadge, toQty, useWarehouseFormat, useWarehouseLookups, warehouseOptions,
 } from "./shared";
+
+/** Whether this user may read the warehouse pages' own lists (else the form's route is used). */
+function useCanBrowseWarehouse() {
+  const { hasPermission, isAdmin } = usePermissions();
+  return isAdmin() || (
+    hasPermission(PERMISSIONS.WAREHOUSE_WAREHOUSES.READ)
+    && hasPermission(PERMISSIONS.WAREHOUSE_ITEMS.READ)
+    && hasPermission(PERMISSIONS.WAREHOUSE_STOCK.READ)
+  );
+}
 
 interface CreateProps {
   open: boolean;
@@ -48,16 +60,35 @@ export function MaterialRequestCreateDialog({ open, onOpenChange }: CreateProps)
 
 function MaterialRequestCreateForm({ onDone }: { onDone: () => void }) {
   const t = useTranslations();
-  const { warehouses, items } = useWarehouseLookups();
+  const browse = useCanBrowseWarehouse();
+  const lookups = useWarehouseLookups();
   const create = useCreateMaterialRequest();
 
   const [warehouseId, setWarehouseId] = useState("");
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<LineDraft[]>(() => [newLine()]);
 
+  // Without the warehouse pages' permissions (an employee who only asks for
+  // material), the lists come from the form's own route instead.
+  const optWarehouses = useMaterialRequestOptions("", !browse);
+  const optItems = useMaterialRequestOptions(warehouseId, !browse && !!warehouseId);
+  const warehouses = browse
+    ? lookups.warehouses
+    : (optWarehouses.data?.warehouses ?? []).map((w) => ({ ...w, isActive: true }) as Warehouse);
+  const items = browse ? lookups.items : ((optItems.data?.items ?? []) as WarehouseItem[]);
+
   // Filled from the chosen warehouse, so once one is picked only its items are
   // offered — those it holds at zero too, since a request may wait for restock.
-  const stock = useWarehouseStockItems(warehouseId, items, lines);
+  // The form's own route already sends only the chosen warehouse's items.
+  const browsed = useWarehouseStockItems(browse ? warehouseId : "", items, lines);
+  const stock = browse ? browsed : {
+    offeredItems: items,
+    // Lines are cleared on a warehouse change (below), so none can be left over.
+    unavailable: [] as WarehouseItem[],
+    settled: !warehouseId || !optItems.isFetching,
+    loading: !!warehouseId && optItems.isFetching,
+    empty: !!warehouseId && !optItems.isFetching && items.length === 0,
+  };
 
   const valid = filledLines(lines);
   // Items or notes — either one is enough (a request can describe what's needed in words).
@@ -87,7 +118,12 @@ function MaterialRequestCreateForm({ onDone }: { onDone: () => void }) {
           <Field label={t("warehouse.shared.warehouse")} required>
             <OptionSelect
               value={warehouseId}
-              onChange={setWarehouseId}
+              onChange={(v) => {
+                setWarehouseId(v);
+                // The form's own route can't name an item of another warehouse,
+                // so lines picked there would be left nameless — start over.
+                if (!browse && v !== warehouseId) setLines([newLine()]);
+              }}
               placeholder={t("warehouse.shared.selectWarehouse")}
               options={warehouseOptions(warehouses, true)}
             />

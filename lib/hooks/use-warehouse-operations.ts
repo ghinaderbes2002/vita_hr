@@ -147,6 +147,18 @@ export function useApproveMaterialRequest() {
   );
 }
 
+/**
+ * The request form's own lists — active warehouses, and the items of the one
+ * picked — for someone without the warehouse pages' permissions.
+ */
+export function useMaterialRequestOptions(warehouseId: string, enabled = true) {
+  return useQuery({
+    queryKey: [K.materialRequests, "options", warehouseId],
+    queryFn: () => warehouseOpsApi.getMaterialRequestOptions(warehouseId || undefined),
+    enabled,
+  });
+}
+
 export function useReviseMaterialRequest() {
   return useOpMutation(
     ({ id, dto }: { id: string; dto: ReviseMaterialRequestDto }) => warehouseOpsApi.reviseMaterialRequest(id, dto),
