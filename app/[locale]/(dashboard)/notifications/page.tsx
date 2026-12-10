@@ -79,6 +79,8 @@ const TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string; label:
   MAINTENANCE_COMPLETED: { icon: Wrench, color: "text-green-600", bg: "bg-green-100", label: "اكتملت الصيانة" },
   WAREHOUSE_UNIDENTIFIED_PART_PENDING: { icon: PackageSearch, color: "text-amber-600", bg: "bg-amber-100", label: "قطعة غير معرّفة" },
   WAREHOUSE_UNIDENTIFIED_PART_RESOLVED: { icon: PackageSearch, color: "text-blue-600", bg: "bg-blue-100", label: "بُتّ في قطعة غير معرّفة" },
+  MATERIAL_REQUEST_SUBMITTED: { icon: ClipboardList, color: "text-amber-600", bg: "bg-amber-100", label: "طلب مواد بانتظار الاعتماد" },
+  MATERIAL_REQUEST_STATUS_CHANGED: { icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-100", label: "تغيّرت حالة طلب مواد" },
   PATIENT_SURVEY_REQUIRED:        { icon: Star,          color: "text-amber-600",  bg: "bg-amber-100",  label: "استبيان رضا مطلوب" },
   JOB_APPLICATION_SUBMITTED:      { icon: Briefcase,     color: "text-teal-600",   bg: "bg-teal-100",   label: "طلب توظيف جديد" },
   GENERAL:                        { icon: Info,         color: "text-gray-600",   bg: "bg-gray-100",   label: "عام" },

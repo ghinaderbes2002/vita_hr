@@ -115,6 +115,8 @@ export function Header() {
     MAINTENANCE_COMPLETED:           { icon: Wrench,        iconClass: "text-green-500",  bgClass: "bg-green-50/60 dark:bg-green-950/20",   dotClass: "bg-green-500" },
     WAREHOUSE_UNIDENTIFIED_PART_PENDING:  { icon: PackageSearch, iconClass: "text-amber-500", bgClass: "bg-amber-50/60 dark:bg-amber-950/20", dotClass: "bg-amber-500" },
     WAREHOUSE_UNIDENTIFIED_PART_RESOLVED: { icon: PackageSearch, iconClass: "text-blue-500",  bgClass: "bg-blue-50/60 dark:bg-blue-950/20",   dotClass: "bg-blue-500" },
+    MATERIAL_REQUEST_SUBMITTED:      { icon: ClipboardList, iconClass: "text-amber-500",  bgClass: "bg-amber-50/60 dark:bg-amber-950/20",   dotClass: "bg-amber-500" },
+    MATERIAL_REQUEST_STATUS_CHANGED: { icon: ClipboardList, iconClass: "text-blue-500",   bgClass: "bg-blue-50/60 dark:bg-blue-950/20",     dotClass: "bg-blue-500" },
     PATIENT_SURVEY_REQUIRED:         { icon: Star,          iconClass: "text-amber-500",  bgClass: "bg-amber-50/60 dark:bg-amber-950/20",   dotClass: "bg-amber-500" },
     JOB_APPLICATION_SUBMITTED:       { icon: Briefcase,     iconClass: "text-teal-500",   bgClass: "bg-teal-50/60 dark:bg-teal-950/20",     dotClass: "bg-teal-500" },
     GENERAL:                         { icon: Mail,         iconClass: "text-blue-500",   bgClass: "bg-blue-50/60 dark:bg-blue-950/20",     dotClass: "bg-blue-500" },
