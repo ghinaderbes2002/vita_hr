@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useFormatter } from "next-intl";
 import { FileText, Loader2, Paperclip, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -71,6 +72,8 @@ function AttachmentCard({
   onDelete: () => void;
 }) {
   const isImage = att.mimeType?.startsWith("image/");
+  const format = useFormatter();
+  const uploadedAt = att.uploadedAt ? new Date(att.uploadedAt) : null;
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
 
@@ -124,7 +127,14 @@ function AttachmentCard({
         )}
         <div className="border-t bg-background p-2">
           <p className="truncate text-xs font-medium" dir="auto">{att.fileName}</p>
-          {att.fileSize > 0 && <p className="text-xs text-muted-foreground">{fmtSize(att.fileSize)}</p>}
+          <p className="text-xs text-muted-foreground">
+            {[
+              att.fileSize > 0 ? fmtSize(att.fileSize) : null,
+              uploadedAt && !Number.isNaN(uploadedAt.getTime())
+                ? format.dateTime(uploadedAt, { dateStyle: "short", timeStyle: "short" })
+                : null,
+            ].filter(Boolean).join(" · ")}
+          </p>
         </div>
       </button>
       {canDelete && (

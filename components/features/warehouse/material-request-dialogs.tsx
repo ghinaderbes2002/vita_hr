@@ -294,7 +294,9 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <DetailItem label={t("warehouse.shared.warehouse")}>
-                  {warehouseName(request.warehouseId, request.warehouse)}
+                  {request.warehouseId
+                    ? warehouseName(request.warehouseId, request.warehouse)
+                    : <span className="text-amber-700">يُحدَّد عند الاعتماد</span>}
                 </DetailItem>
                 <DetailItem label={t("warehouse.shared.date")}>{fmt.dateTime(request.createdAt)}</DetailItem>
                 {request.referenceType && (
