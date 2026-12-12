@@ -4433,9 +4433,15 @@ export default function ProstheticsCasePage() {
   // Once decided the switch is read-only, so it shows the server's answer. The
   // case may come back without `prosthesisSuitable`; the recorded decision then
   // stands in for it, otherwise an approved case would read as "غير مناسب".
-  const committeeSuitable = committeeDecided
-    ? (c.prosthesisSuitable ?? cr?.finalDecision === "APPROVED")
-    : committeeSuitForm.prosthesisSuitable === true;
+  // null = not answered yet. Before the decision it is the committee's pick;
+  // after, the case's own value, else what the decision implies.
+  const committeeSuitability: boolean | null = committeeDecided
+    ? (c.prosthesisSuitable ?? (cr?.finalDecision === "APPROVED" ? true : cr?.finalDecision === "REJECTED" ? false : null))
+    : committeeSuitForm.prosthesisSuitable;
+  const committeeSuitable = committeeSuitability === true;
+  // A rejected case stays in COMMITTEE_REVIEW and can't move on to measuring,
+  // fitting or delivery; the decision is what says so.
+  const committeeRejected = cr?.finalDecision === "REJECTED";
   // The decision carries only the user id; employees are linked to users, so the
   // name comes from the staff list. Falls back to nothing when unlinked.
   const decidedByName = (() => {
@@ -5217,7 +5223,9 @@ export default function ProstheticsCasePage() {
     await submitIfNew("PROSTHETIST", prosthetistOpinion);
     await submitIfNew("PHYSIOTHERAPIST", physioOpinion);
     await submitIfNew("DOCTOR", doctorOpinion);
-    if (decisionForm.finalSummary.trim()) await handleSubmitDecision();
+    if (decisionForm.finalSummary.trim()) {
+      await handleSubmitDecision();
+    }
   };
 
   // لا رأي إلزامي: يكفي رأي واحد جديد (غير محفوظ بعد) ليتفعّل الحفظ، وتبقى
@@ -5243,6 +5251,7 @@ export default function ProstheticsCasePage() {
     setStageTab(tab);
   };
 
+  // Suitable / not suitable must be chosen first — the API refuses a decision without it.
   const committeeDecisionComplete =
     filledWhen(committeeSuitForm.prosthesisSuitable === true, committeeSuitForm.proposedProsthesisType) &&
     isFilled(decisionForm.finalSummary);
@@ -5253,24 +5262,25 @@ export default function ProstheticsCasePage() {
       toast.error(t("committee.summaryRequired"));
       return;
     }
-    const suitDto: Record<string, any> = {};
-    if (committeeSuitForm.prosthesisSuitable !== null) {
-      suitDto.prosthesisSuitable = committeeSuitForm.prosthesisSuitable;
-      suitDto.proposedProsthesisType = committeeSuitForm.prosthesisSuitable
-        ? (committeeSuitForm.proposedProsthesisType || null)
-        : null;
-    }
-    if (Object.keys(suitDto).length) {
-      await updateCase.mutateAsync({ id, dto: suitDto });
-    }
+    // The switch shows off as «غير مناسب», so off — touched or not — is saved as that.
+    const suitable = committeeSuitForm.prosthesisSuitable === true;
+    // Two calls, in this order: suitability on the case, then the decision on
+    // the committee review — the API refuses the decision the other way round.
+    await updateCase.mutateAsync({
+      id,
+      dto: {
+        prosthesisSuitable: suitable,
+        proposedProsthesisType: suitable ? (committeeSuitForm.proposedProsthesisType || null) : null,
+      },
+    });
     await submitDecision.mutateAsync({
       id,
-      // Omitted rather than sent empty when the answer is "مناسب", so an
-      // optional-but-non-empty validator on the API still passes.
+      // «غير مناسب» is a rejection: the case stops before measuring, fitting and
+      // delivery, and the team is notified.
       // الملخص يُرسل دائماً كنص؛ حذفه (undefined) كان يسقط المفتاح من JSON
       // فيرد الباك 400.
       dto: {
-        decision: "APPROVED" as CommitteeDecision,
+        decision: (suitable ? "APPROVED" : "REJECTED") as CommitteeDecision,
         finalSummary: decisionForm.finalSummary.trim(),
       },
     });
@@ -7313,6 +7323,8 @@ export default function ProstheticsCasePage() {
               <div className="space-y-1.5">
                 <Label>{t("committee.suitableQuestion")}</Label>
                 <div className="flex flex-col gap-1.5">
+                  {/* Off reads «غير مناسب» and is saved as that — an untouched switch
+                      is a «غير مناسب» answer, never a missing one. */}
                   <div className="flex items-center gap-3">
                     <span className="text-sm text-muted-foreground">{t("committee.notSuitable")}</span>
                     <Switch
@@ -7326,6 +7338,11 @@ export default function ProstheticsCasePage() {
                     />
                     <span className="text-sm text-muted-foreground">{t("committee.suitable")}</span>
                   </div>
+                  {committeeRejected && (
+                    <p className="w-fit rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">
+                      غير مناسب — رُفضت الحالة ولا تتقدّم للقياس أو التركيب أو التسليم
+                    </p>
+                  )}
                   {/* Each answer opens its own follow-up: "مناسب" asks which
                       prosthesis, "غير مناسب" asks the committee to say why. */}
                   {committeeSuitable && (

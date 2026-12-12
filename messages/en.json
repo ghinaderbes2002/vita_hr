@@ -7412,6 +7412,7 @@
       "REJECTED": "Rejected",
       "PARTIALLY_ISSUED": "Partially issued",
       "ISSUED": "Issued",
+      "RECEIVED": "Received",
       "CANCELLED": "Cancelled",
       "POSTED": "Posted",
       "CANCEL_REQUESTED": "Cancellation requested",

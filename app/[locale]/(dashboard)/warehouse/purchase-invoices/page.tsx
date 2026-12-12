@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useParams, useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { Eye, Plus, Receipt } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,7 +22,7 @@ import {
   PurchaseInvoiceCreateDialog, PurchaseInvoiceDetailsDialog,
 } from "@/components/features/warehouse/purchase-invoice-dialogs";
 import {
-  ALL, OptionSelect, purchaseInvoiceStatusKey, refNo, StatusBadge, useWarehouseFormat, useWarehouseLookups, warehouseOptions,
+  ALL, DateRange, DateRangeFilter, dateRangeParams, OptionSelect, purchaseInvoiceStatusKey, refNo, StatusBadge, useWarehouseFormat, useWarehouseLookups, warehouseOptions,
 } from "@/components/features/warehouse/shared";
 
 const LIMIT = 20;
@@ -45,13 +46,24 @@ function PurchaseInvoicesContent() {
   const [supplierFilter, setSupplierFilter] = useState(ALL);
   const [warehouseFilter, setWarehouseFilter] = useState(ALL);
   const [page, setPage] = useState(1);
+  const [dates, setDates] = useState<DateRange>({ from: "", to: "" });
   const [createOpen, setCreateOpen] = useState(false);
-  const [detailsId, setDetailsId] = useState<string | null>(null);
+  // Also served at /warehouse/purchase-invoices/<id> (the link notifications
+  // carry): the list with that invoice opened; closing it returns to the list.
+  const { id: openId } = useParams<{ id?: string }>();
+  const router = useRouter();
+  const locale = useLocale();
+  const [detailsId, setDetailsId] = useState<string | null>(openId ?? null);
+  const closeDetails = () => {
+    if (openId && detailsId === openId) router.replace(`/${locale}/warehouse/purchase-invoices`);
+    setDetailsId(null);
+  };
 
   const { data, isLoading } = usePurchaseInvoices({
     status: status !== ALL ? (status as PurchaseInvoiceStatus) : undefined,
     supplierId: supplierFilter !== ALL ? supplierFilter : undefined,
     warehouseId: warehouseFilter !== ALL ? warehouseFilter : undefined,
+    ...dateRangeParams(dates),
     page,
     limit: LIMIT,
   });
@@ -97,6 +109,7 @@ function PurchaseInvoicesContent() {
           options={warehouseOptions(warehouses)}
           className="w-52"
         />
+        <DateRangeFilter value={dates} onChange={(r) => { setDates(r); setPage(1); }} />
       </div>
 
       <div className="rounded-md border">
@@ -178,7 +191,7 @@ function PurchaseInvoicesContent() {
       )}
 
       <PurchaseInvoiceCreateDialog open={createOpen} onOpenChange={setCreateOpen} />
-      <PurchaseInvoiceDetailsDialog id={detailsId} onClose={() => setDetailsId(null)} />
+      <PurchaseInvoiceDetailsDialog id={detailsId} onClose={closeDetails} />
     </div>
   );
 }

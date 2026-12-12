@@ -12,6 +12,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { WarehouseItem } from "@/lib/api/warehouse";
 import { usePermissions } from "@/lib/hooks/use-permissions";
+import { useWarehouseUnits } from "@/lib/hooks/use-warehouse";
 import { PERMISSIONS } from "@/lib/permissions/catalog";
 import { ItemDialog } from "./item-dialog";
 import { RETURN_CONDITIONS, ReturnCondition } from "@/lib/api/warehouse-operations";
@@ -35,6 +36,15 @@ export function ItemCombobox({ items, value, onChange, className, onCreateItem }
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const selected = items.find((i) => i.id === value);
+  // The item list may or may not embed its unit; the units list fills the gap
+  // for those allowed to read it (an employee who only requests material isn't).
+  const { hasPermission, isAdmin } = usePermissions();
+  const needUnits = items.some((i) => !i.unit && i.unitId);
+  const { data: units = [] } = useWarehouseUnits(needUnits && (isAdmin() || hasPermission(PERMISSIONS.WAREHOUSE_ITEMS.READ)));
+  const unitOf = (item: WarehouseItem) => {
+    const u = item.unit ?? units.find((x) => x.id === item.unitId);
+    return u?.name || u?.symbol || "";
+  };
 
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setSearch(""); }}>
@@ -47,12 +57,14 @@ export function ItemCombobox({ items, value, onChange, className, onCreateItem }
           className={cn("h-9 w-full justify-between font-normal", !selected && "text-muted-foreground", className)}
         >
           <span className="truncate">
-            {selected ? `${localizedName(selected, locale)} — ${selected.sku}` : t("selectItem")}
+            {selected
+              ? `${localizedName(selected, locale)}${unitOf(selected) ? ` (${unitOf(selected)})` : ""} — ${selected.sku}`
+              : t("selectItem")}
           </span>
           <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-(--radix-popover-trigger-width) min-w-64 p-0" align="start">
+      <PopoverContent className="w-(--radix-popover-trigger-width) min-w-[min(26rem,calc(100vw-2rem))] p-0" align="start">
         <Command>
           <CommandInput placeholder={t("searchItem")} value={search} onValueChange={setSearch} />
           <CommandList>
@@ -64,9 +76,13 @@ export function ItemCombobox({ items, value, onChange, className, onCreateItem }
                   value={`${item.name} ${item.nameAr ?? ""} ${item.sku} ${item.partCode ?? ""}`}
                   onSelect={() => { onChange(item.id); setOpen(false); }}
                 >
-                  <Check className={cn("h-4 w-4", item.id === value ? "opacity-100" : "opacity-0")} />
-                  <span className="truncate">{localizedName(item, locale)}</span>
-                  <span className="ms-auto font-mono text-xs text-muted-foreground">{item.sku}</span>
+                  <Check className={cn("h-4 w-4 shrink-0", item.id === value ? "opacity-100" : "opacity-0")} />
+                  {/* The name wraps rather than being cut off; unit and code stay on one line. */}
+                  <span className="min-w-0 flex-1 break-words leading-snug">{localizedName(item, locale)}</span>
+                  {unitOf(item) && (
+                    <span className="shrink-0 whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{unitOf(item)}</span>
+                  )}
+                  <span className="shrink-0 whitespace-nowrap font-mono text-xs text-muted-foreground" dir="ltr">{item.sku}</span>
                 </CommandItem>
               ))}
             </CommandGroup>
@@ -97,7 +113,12 @@ export interface LineDraft {
   unitPrice: string;
   condition: ReturnCondition | "";
   note: string;
+  /** Only with `withCategory`: narrows the line's item picker; "" means not chosen yet. */
+  categoryId?: string;
 }
+
+/** "Uncategorized" in the category picker — items with no category at all. */
+const NO_CATEGORY = "__none__";
 
 let lineSeq = 0;
 export const newLine = (init?: Partial<LineDraft>): LineDraft => ({
@@ -128,14 +149,37 @@ interface LineItemsEditorProps {
    * form, without losing what was filled in. Needs the item-create permission.
    */
   allowCreateItem?: boolean;
+  /**
+   * A category picker before each line's item: the item list shows only that
+   * category's items, and stays closed until one is chosen. Categories are
+   * read off the items themselves, so no extra permission is needed.
+   */
+  withCategory?: boolean;
 }
 
 // The item/quantity rows shared by every document form: material requests,
 // purchase invoices, transfers and returns differ only in the extra columns.
 export function LineItemsEditor({
-  lines, onChange, items, qtyLabel, withPrice, priceLocked, withCondition, withNote, allowCreateItem,
+  lines, onChange, items, qtyLabel, withPrice, priceLocked, withCondition, withNote, allowCreateItem, withCategory,
 }: LineItemsEditorProps) {
   const t = useTranslations("warehouse");
+  const locale = useLocale();
+  const categoryOptions = (() => {
+    if (!withCategory) return [];
+    const seen = new Map<string, string>();
+    let uncategorized = false;
+    for (const i of items) {
+      const id = i.categoryId ?? i.category?.id;
+      if (!id) { uncategorized = true; continue; }
+      if (!seen.has(id)) seen.set(id, i.category ? localizedName(i.category, locale) : id);
+    }
+    const opts = [...seen].map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, locale));
+    return uncategorized ? [...opts, { value: NO_CATEGORY, label: "بدون تصنيف" }] : opts;
+  })();
+  const itemsOf = (categoryId?: string) => !withCategory ? items
+    : !categoryId ? []
+    : items.filter((i) => ((i.categoryId ?? i.category?.id) || NO_CATEGORY) === categoryId);
   const { hasPermission, isAdmin } = usePermissions();
   const canCreateItem = !!allowCreateItem && (isAdmin() || hasPermission(PERMISSIONS.WAREHOUSE_ITEMS.CREATE));
   // The line waiting for the item being created, and the name to start it with.
@@ -148,9 +192,22 @@ export function LineItemsEditor({
       <div className="space-y-2">
         {lines.map((line) => (
           <div key={line.key} className="flex flex-wrap items-start gap-2 rounded-lg border p-2">
+            {withCategory && (
+              <OptionSelect
+                value={line.categoryId ?? ""}
+                onChange={(v) => {
+                  // An item of another category can't stay on the line.
+                  const keep = itemsOf(v).some((i) => i.id === line.itemId);
+                  update(line.key, { categoryId: v, ...(keep ? {} : { itemId: "" }) });
+                }}
+                placeholder="اختر التصنيف"
+                className="w-44"
+                options={categoryOptions}
+              />
+            )}
             <div className="min-w-48 flex-1">
               <ItemCombobox
-                items={items}
+                items={itemsOf(line.categoryId)}
                 value={line.itemId}
                 onChange={(itemId) => update(line.key, { itemId })}
                 onCreateItem={canCreateItem ? (name) => setCreating({ lineKey: line.key, name }) : undefined}

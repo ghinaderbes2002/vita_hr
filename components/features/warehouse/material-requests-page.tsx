@@ -22,7 +22,7 @@ import {
   MaterialRequestCreateDialog, MaterialRequestDetailsDialog,
 } from "@/components/features/warehouse/material-request-dialogs";
 import {
-  ALL, OptionSelect, refNo, StatusBadge, useWarehouseFormat, useWarehouseLookups, warehouseOptions,
+  ALL, OptionSelect, refNo, StatusBadge, useWarehouseFormat, useWarehouseLookups, warehouseOptions, DateRange, DateRangeFilter, dateRangeParams, inDateRange,
 } from "@/components/features/warehouse/shared";
 
 const LIMIT = 20;
@@ -59,6 +59,7 @@ function MaterialRequestsContent({ openId, onOpenedClosed }: { openId?: string; 
   const [status, setStatus] = useState(ALL);
   const [warehouseFilter, setWarehouseFilter] = useState(ALL);
   const [page, setPage] = useState(1);
+  const [dates, setDates] = useState<DateRange>({ from: "", to: "" });
   const [createOpen, setCreateOpen] = useState(false);
   const [detailsId, setDetailsId] = useState<string | null>(openId ?? null);
 
@@ -66,6 +67,7 @@ function MaterialRequestsContent({ openId, onOpenedClosed }: { openId?: string; 
     {
       status: status !== ALL ? (status as MaterialRequestStatus) : undefined,
       warehouseId: warehouseFilter !== ALL ? warehouseFilter : undefined,
+      ...dateRangeParams(dates),
       page,
       limit: LIMIT,
     },
@@ -73,7 +75,8 @@ function MaterialRequestsContent({ openId, onOpenedClosed }: { openId?: string; 
   );
   const mine = useMyMaterialRequests(scope === "mine" && canReadOwn);
   const { data, isLoading } = scope === "all" ? all : mine;
-  const requests = data?.items ?? [];
+  // "Mine" comes whole and unfiltered from the server, so its dates are matched here.
+  const requests = (data?.items ?? []).filter((r) => scope === "all" || inDateRange(r.createdAt, dates));
 
   return (
     <div className="space-y-6">
@@ -117,6 +120,7 @@ function MaterialRequestsContent({ openId, onOpenedClosed }: { openId?: string; 
             />
           </>
         )}
+        <DateRangeFilter value={dates} onChange={(r) => { setDates(r); setPage(1); }} />
       </div>
 
       <div className="rounded-md border">

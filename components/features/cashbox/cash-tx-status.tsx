@@ -1,13 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Ban, Check, CheckCircle2, Clock, Hourglass, Loader2, PackageX, X, XCircle } from "lucide-react";
+import Link from "next/link";
+import { Ban, Check, CheckCircle2, Clock, Eye, Hourglass, Loader2, MoreHorizontal, PackageX, X, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { usePermissions } from "@/lib/hooks/use-permissions";
@@ -63,8 +67,11 @@ export function CashTxStatusBadge({ tx }: { tx: CashTransaction }) {
  *    custodian, or cashbox.boxes.manage when they're away)
  *  - either, and the viewer recorded it → cancel
  * The server checks all of it again; this only hides buttons that would 403.
+ *
+ * `viewHref` switches to a "…" menu (عرض + the same actions), as on the
+ * requests pages; without it the actions show as inline buttons.
  */
-export function CashTxActions({ tx }: { tx: CashTransaction }) {
+export function CashTxActions({ tx, viewHref }: { tx: CashTransaction; viewHref?: string }) {
   const user = useAuthStore((s) => s.user);
   const { hasPermission, isAdmin } = usePermissions();
   const canReadAll = isAdmin() || hasPermission(PERMISSIONS.CASHBOX.BOXES_READ);
@@ -86,7 +93,7 @@ export function CashTxActions({ tx }: { tx: CashTransaction }) {
   // signatures, and a refused request can be asked again (a new attempt).
   const canAskCancel = status === "COMPLETED" && !onPath && tx.transactionType === "DISBURSEMENT"
     && (isRequesterOf || isAdmin() || hasPermission(PERMISSIONS.CASHBOX.BOXES_MANAGE));
-  if (!onPath && !canAskCancel && status !== "PENDING_CEO_APPROVAL" && status !== "PENDING_RECEIPT") return null;
+  if (!viewHref && !onPath && !canAskCancel && status !== "PENDING_CEO_APPROVAL" && status !== "PENDING_RECEIPT") return null;
 
   const canCeo = isAdmin() || hasPermission(PERMISSIONS.CASHBOX.CEO_APPROVE);
   const canManage = isAdmin() || hasPermission(PERMISSIONS.CASHBOX.BOXES_MANAGE);
@@ -110,6 +117,98 @@ export function CashTxActions({ tx }: { tx: CashTransaction }) {
       setReason("");
     } catch { /* toasted */ }
   };
+
+  const withdraw = () => {
+    if (window.confirm("إلغاء هذه الحركة؟ إن كان المبلغ قد سُلّم فعلاً فلا تلغِها — اطلب من المستلم تأكيدها أو رفضها.")) {
+      decide.mutate({ action: "cancel", id: tx.id });
+    }
+  };
+  const canWithdraw = isRequester && tx.approvalKind !== "CANCELLATION" && status !== "COMPLETED";
+  const canPathDecide = onPath && !!tx.isMyTurn;
+  const canLegacyCeo = !onPath && status === "PENDING_CEO_APPROVAL" && canCeo;
+  const canReceipt = status === "PENDING_RECEIPT" && (isReceiver || canManage);
+
+  const rejectDialog = (
+    <Dialog open={!!rejecting} onOpenChange={(o) => { if (!o && !busy) { setRejecting(null); setReason(""); } }}>
+      <DialogContent className="sm:max-w-md" dir="rtl">
+        <DialogHeader>
+          <DialogTitle>
+            {rejecting === "ceoReject" || rejecting === "reject" ? (tx.approvalKind === "CANCELLATION" ? "رفض طلب الإلغاء" : "رفض أمر الصرف")
+              : rejecting === "cancelRequest" ? "طلب إلغاء أمر صرف منفّذ"
+              : "المبلغ لم يصل"}
+          </DialogTitle>
+          <DialogDescription>
+            {rejecting === "ceoReject" || rejecting === "reject"
+              ? "يتوقف المسار عند هذه الخطوة، ويُبلَّغ من طلبه بالسبب."
+              : rejecting === "cancelRequest"
+                ? "يمر الطلب على نفس التوقيعات. لا يتغير شيء قبل اكتمالها."
+                : "لن يدخل المبلغ رصيد الصندوق. في التسليم والتعبئة يعود للصندوق المرسِل تلقائياً."}
+          </DialogDescription>
+        </DialogHeader>
+        <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="السبب (إلزامي)" />
+        <DialogFooter className="gap-2">
+          <Button variant="outline" disabled={busy} onClick={() => { setRejecting(null); setReason(""); }}>تراجع</Button>
+          <Button variant="destructive" disabled={busy || !reason.trim()} onClick={submitReject}>
+            {busy && <Loader2 className="me-1.5 h-4 w-4 animate-spin" />}
+            {rejecting === "cancelRequest" ? "إرسال الطلب" : "تأكيد الرفض"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+
+  if (viewHref) {
+    return (
+      <>
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" disabled={busy}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem asChild>
+              <Link href={viewHref}>
+                <Eye className="h-4 w-4 ml-2" /> عرض
+              </Link>
+            </DropdownMenuItem>
+            {(canPathDecide || canLegacyCeo) && (
+              <>
+                <DropdownMenuItem onClick={() => decide.mutate({ action: canPathDecide ? "approve" : "ceoApprove", id: tx.id })}>
+                  <CheckCircle2 className="h-4 w-4 ml-2 text-green-600" /> موافقة
+                </DropdownMenuItem>
+                <DropdownMenuItem className="text-destructive focus:text-destructive"
+                  onClick={() => setRejecting(canPathDecide ? "reject" : "ceoReject")}>
+                  <XCircle className="h-4 w-4 ml-2" /> رفض
+                </DropdownMenuItem>
+              </>
+            )}
+            {canReceipt && (
+              <>
+                <DropdownMenuItem onClick={() => decide.mutate({ action: "confirmReceipt", id: tx.id })}>
+                  <CheckCircle2 className="h-4 w-4 ml-2 text-green-600" /> تأكيد الاستلام
+                </DropdownMenuItem>
+                <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setRejecting("rejectReceipt")}>
+                  <PackageX className="h-4 w-4 ml-2" /> لم يصل
+                </DropdownMenuItem>
+              </>
+            )}
+            {canAskCancel && (
+              <DropdownMenuItem onClick={() => setRejecting("cancelRequest")}>
+                <Ban className="h-4 w-4 ml-2" /> طلب إلغاء
+              </DropdownMenuItem>
+            )}
+            {canWithdraw && (
+              <DropdownMenuItem onClick={withdraw}>
+                <Ban className="h-4 w-4 ml-2" /> إلغاء
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {rejectDialog}
+      </>
+    );
+  }
 
   const btn = "h-7 gap-1 px-2 text-xs";
   return (
@@ -170,32 +269,7 @@ export function CashTxActions({ tx }: { tx: CashTransaction }) {
         </Button>
       )}
 
-      <Dialog open={!!rejecting} onOpenChange={(o) => { if (!o && !busy) { setRejecting(null); setReason(""); } }}>
-        <DialogContent className="sm:max-w-md" dir="rtl">
-          <DialogHeader>
-            <DialogTitle>
-              {rejecting === "ceoReject" || rejecting === "reject" ? (tx.approvalKind === "CANCELLATION" ? "رفض طلب الإلغاء" : "رفض أمر الصرف")
-                : rejecting === "cancelRequest" ? "طلب إلغاء أمر صرف منفّذ"
-                : "المبلغ لم يصل"}
-            </DialogTitle>
-            <DialogDescription>
-              {rejecting === "ceoReject" || rejecting === "reject"
-                ? "يتوقف المسار عند هذه الخطوة، ويُبلَّغ من طلبه بالسبب."
-                : rejecting === "cancelRequest"
-                  ? "يمر الطلب على نفس التوقيعات. لا يتغير شيء قبل اكتمالها."
-                  : "لن يدخل المبلغ رصيد الصندوق. في التسليم والتعبئة يعود للصندوق المرسِل تلقائياً."}
-            </DialogDescription>
-          </DialogHeader>
-          <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="السبب (إلزامي)" />
-          <DialogFooter className="gap-2">
-            <Button variant="outline" disabled={busy} onClick={() => { setRejecting(null); setReason(""); }}>تراجع</Button>
-            <Button variant="destructive" disabled={busy || !reason.trim()} onClick={submitReject}>
-              {busy && <Loader2 className="me-1.5 h-4 w-4 animate-spin" />}
-              {rejecting === "cancelRequest" ? "إرسال الطلب" : "تأكيد الرفض"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {rejectDialog}
     </div>
   );
 }

@@ -4,9 +4,8 @@
 // the list holds only what waits on the viewer, so a closed notification still
 // leaves a way back to the order.
 
-import Link from "next/link";
 import { useLocale } from "next-intl";
-import { CheckCheck, ExternalLink } from "lucide-react";
+import { CheckCheck } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,7 +38,7 @@ export default function CashApprovalsPage() {
               <TableHead>السبب</TableHead>
               <TableHead>طلبها</TableHead>
               <TableHead>الحالة</TableHead>
-              <TableHead className="w-0" />
+              <TableHead className="w-0">الإجراءات</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -70,15 +69,7 @@ export default function CashApprovalsPage() {
                 <TableCell className="text-sm">{tx.requestedByName ?? "—"}</TableCell>
                 <TableCell><CashTxStatusBadge tx={tx} /></TableCell>
                 <TableCell>
-                  <div className="flex items-center gap-1">
-                    <CashTxActions tx={tx} />
-                    <Link
-                      href={`/${locale}/cashbox/transactions/${tx.id}`}
-                      className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-primary hover:bg-muted"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" /> فتح
-                    </Link>
-                  </div>
+                  <CashTxActions tx={tx} viewHref={`/${locale}/cashbox/transactions/${tx.id}`} />
                 </TableCell>
               </TableRow>
             ))}

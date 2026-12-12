@@ -2,10 +2,11 @@
 
 import { ReactNode, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { AlertTriangle, Check, ChevronsUpDown, Loader2, Plus } from "lucide-react";
+import { AlertTriangle, Check, ChevronsUpDown, Loader2, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -98,6 +99,7 @@ const STATUS_TONE: Record<string, string> = {
   APPROVED: "border-blue-300 bg-blue-50 text-blue-700",
   SENT: "border-indigo-300 bg-indigo-50 text-indigo-700",
   ISSUED: "border-green-300 bg-green-50 text-green-700",
+  RECEIVED: "border-emerald-400 bg-emerald-100 text-emerald-800",
   POSTED: "border-green-300 bg-green-50 text-green-700",
   COMPLETED: "border-green-300 bg-green-50 text-green-700",
   ACCEPTED: "border-green-300 bg-green-50 text-green-700",
@@ -346,6 +348,58 @@ export function DialogLoading() {
   return (
     <div className="flex justify-center py-10">
       <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
+
+/** A date range on a list: two "yyyy-MM-dd" strings, "" when open-ended. */
+export interface DateRange {
+  from: string;
+  to: string;
+}
+
+/** The range as the API's dateFrom / dateTo, leaving out an open end. */
+export const dateRangeParams = (r: DateRange) => ({
+  ...(r.from ? { dateFrom: r.from } : {}),
+  ...(r.to ? { dateTo: r.to } : {}),
+});
+
+/** Whether an ISO timestamp falls in the range, by the local calendar day. */
+export function inDateRange(iso: string | null | undefined, r: DateRange) {
+  if (!r.from && !r.to) return true;
+  if (!iso) return false;
+  const d = new Date(iso);
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return (!r.from || day >= r.from) && (!r.to || day <= r.to);
+}
+
+/** "من … إلى …" for a list's filter bar, with a clear button once either is set. */
+export function DateRangeFilter({ value, onChange }: { value: DateRange; onChange: (r: DateRange) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-sm text-muted-foreground">من</span>
+      <Input
+        type="date"
+        aria-label="من تاريخ"
+        value={value.from}
+        max={value.to || undefined}
+        onChange={(e) => onChange({ ...value, from: e.target.value })}
+        className="w-40"
+      />
+      <span className="text-sm text-muted-foreground">إلى</span>
+      <Input
+        type="date"
+        aria-label="إلى تاريخ"
+        value={value.to}
+        min={value.from || undefined}
+        onChange={(e) => onChange({ ...value, to: e.target.value })}
+        className="w-40"
+      />
+      {(value.from || value.to) && (
+        <Button variant="ghost" size="icon" aria-label="مسح التاريخ" onClick={() => onChange({ from: "", to: "" })}>
+          <X className="h-4 w-4" />
+        </Button>
+      )}
     </div>
   );
 }

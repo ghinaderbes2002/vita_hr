@@ -91,11 +91,12 @@ export function useDeleteWarehouse() {
 }
 
 // ── Units ──
-export function useWarehouseUnits() {
+export function useWarehouseUnits(enabled = true) {
   return useQuery({
     queryKey: ["warehouse-units"],
     queryFn: () => warehouseApi.getUnits(),
     staleTime: STALE_TIME,
+    enabled,
   });
 }
 

@@ -31,13 +31,15 @@ const startOf = (a: Appointment) => (a.startTime && a.startTime.length > 5 ? new
  * one message. With nothing else upcoming it behaves like the plain button.
  */
 export function WhatsappAppointmentsButton({
-  appointment, phone, patientName, locale, disabledReason,
+  appointment, phone, patientName, locale, disabledReason, onSent,
 }: {
   appointment: Appointment;
   phone?: string | null;
   patientName: string;
   locale: string;
   disabledReason?: string;
+  /** The appointments the message went out for, once WhatsApp is opened. */
+  onSent?: (appointments: Appointment[]) => void;
 }) {
   const [open, setOpen] = useState(false);
   // Only a registered patient has a list to look through; a walk-in has just this one.
@@ -67,6 +69,7 @@ export function WhatsappAppointmentsButton({
         date={self.date}
         time={self.time}
         disabledReason={disabledReason}
+        onSent={() => onSent?.([appointment])}
       />
     );
   }
@@ -131,6 +134,7 @@ export function WhatsappAppointmentsButton({
               time={self.time}
               slots={slots}
               disabledReason={slots.length === 0 ? "اختر موعداً واحداً على الأقل" : disabledReason}
+              onSent={() => { onSent?.(all.filter((a) => picked.has(a.id))); setOpen(false); }}
               className={slots.length === 0 ? "pointer-events-none opacity-50" : "w-full"}
             />
           </DialogFooter>

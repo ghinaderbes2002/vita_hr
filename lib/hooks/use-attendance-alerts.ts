@@ -28,17 +28,19 @@ export function useMyAlerts(params: AlertQueryParams, options?: { enabled?: bool
   });
 }
 
-export function useMyTeamAlerts(params: AlertQueryParams) {
+export function useMyTeamAlerts(params: AlertQueryParams, enabled = true) {
   return useQuery({
     queryKey: ["attendance-alerts", "my-team", params],
     queryFn: () => attendanceAlertsApi.getMyTeam(params),
+    enabled,
   });
 }
 
-export function useAttendanceAlerts(params: AlertQueryParams) {
+export function useAttendanceAlerts(params: AlertQueryParams, enabled = true) {
   return useQuery({
     queryKey: ["attendance-alerts", params],
     queryFn: () => attendanceAlertsApi.getAll(params),
+    enabled,
   });
 }
 

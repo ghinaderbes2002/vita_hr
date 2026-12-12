@@ -266,7 +266,7 @@ export default function AppointmentsPage() {
   const [selectedPatientPhone, setSelectedPatientPhone] = useState("");
   // Shown once a booking is made, offering to send the patient their confirmation.
   const [whatsappPrompt, setWhatsappPrompt] = useState<
-    { name: string; phone: string; date: string; time: string } | null
+    { name: string; phone: string; date: string; time: string; appointmentId?: string } | null
   >(null);
   // A walk-in who has no patient record yet: the name rides along on the
   // appointment itself, so nothing is written to the patients list.
@@ -350,6 +350,13 @@ export default function AppointmentsPage() {
   const createAppt = useCreateAppointment();
   const cancelAppt = useCancelAppointment();
   const updateStatus = useUpdateAppointmentStatus();
+  // Sending the confirmation on WhatsApp is the contact: a still-SCHEDULED
+  // appointment becomes «مجدول + تم التواصل». A later status is left alone.
+  const markContacted = (appts: { id: string; status?: AppointmentStatus }[]) => {
+    for (const a of appts) {
+      if (a.status === "SCHEDULED") updateStatus.mutate({ id: a.id, status: "SCHEDULED_CONTACTED" });
+    }
+  };
   const rescheduleAppt = useRescheduleAppointment();
   const updateAppt = useUpdateAppointment();
 
@@ -508,8 +515,9 @@ export default function AppointmentsPage() {
     const startISO = new Date(`${newForm.date}T${newForm.startTime}:00`).toISOString();
     const endISO = new Date(`${newForm.date}T${newForm.endTime}:00`).toISOString();
     setConflict(null);
+    let created: Appointment | undefined;
     try {
-    await createAppt.mutateAsync({
+    created = await createAppt.mutateAsync({
       ...(newForm.patientId
         ? { patientId: newForm.patientId }
         : { patientName: walkIn, ...(walkInContact.trim() ? { contactNumber: walkInContact.trim() } : {}) }),
@@ -545,6 +553,7 @@ export default function AppointmentsPage() {
         weekday: "long", year: "numeric", month: "long", day: "numeric",
       }),
       time: formatClockTime(newForm.startTime),
+      appointmentId: created?.id,
     });
     setPatientSearch("");
     setSelectedPatientLabel("");
@@ -850,6 +859,12 @@ export default function AppointmentsPage() {
                 ))}
               </dl>
               <WhatsappConfirmButton
+                onSent={() => {
+                  // A new booking is SCHEDULED; sending it marks the patient contacted.
+                  if (whatsappPrompt.appointmentId) {
+                    markContacted([{ id: whatsappPrompt.appointmentId, status: "SCHEDULED" }]);
+                  }
+                }}
                 phone={whatsappPrompt.phone}
                 patientName={whatsappPrompt.name}
                 date={whatsappPrompt.date}
@@ -983,6 +998,13 @@ export default function AppointmentsPage() {
             )}
             {detailAppt && (
               <WhatsappAppointmentsButton
+                onSent={(sent) => {
+                  markContacted(sent);
+                  // The dialog shows the status; keep it in step with what was just sent.
+                  if (detailAppt.status === "SCHEDULED" && sent.some((a) => a.id === detailAppt.id)) {
+                    setDetailAppt({ ...detailAppt, status: "SCHEDULED_CONTACTED" });
+                  }
+                }}
                 appointment={detailAppt}
                 phone={detailPatientPhone}
                 patientName={detailPatientName}

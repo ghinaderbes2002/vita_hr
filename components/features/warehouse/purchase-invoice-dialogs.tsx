@@ -19,6 +19,12 @@ import {
   useCancelPurchaseInvoice, useRejectCancelPurchaseInvoice, useRequestCancelPurchaseInvoice,
 } from "@/lib/hooks/use-warehouse-operations";
 import { usePermissions } from "@/lib/hooks/use-permissions";
+import { useAuthStore } from "@/lib/stores/auth-store";
+import { toast } from "sonner";
+import { warehouseOpsApi } from "@/lib/api/warehouse-operations";
+import {
+  PendingAttachmentsPicker, RecordAttachments, RecordAttachmentsApi,
+} from "@/components/shared/record-attachments";
 import { apiErrorCode, apiErrorMessage } from "@/lib/api/api-errors";
 import { DiscountType } from "@/lib/api/warehouse-operations";
 import { filledLines, LineDraft, LineItemsEditor, newLine } from "./line-items-editor";
@@ -29,6 +35,31 @@ import {
   SearchableOptionSelect,
   StatusBadge, toQty, useWarehouseFormat, useWarehouseLookups, warehouseOptions,
 } from "./shared";
+
+const attachmentsApi = (invoiceId: string): RecordAttachmentsApi => ({
+  list: () => warehouseOpsApi.listPurchaseInvoiceAttachments(invoiceId),
+  upload: (file) => warehouseOpsApi.uploadPurchaseInvoiceAttachment(invoiceId, file),
+  download: (attId) => warehouseOpsApi.downloadPurchaseInvoiceAttachment(invoiceId, attId),
+  remove: (attId) => warehouseOpsApi.removePurchaseInvoiceAttachment(invoiceId, attId),
+});
+
+/**
+ * The invoice's files, open to add to at every stage by whoever can open it.
+ * A file can be deleted by the one who uploaded it, or an admin.
+ */
+function PurchaseInvoiceAttachments({ invoiceId }: { invoiceId: string }) {
+  const { isAdmin } = usePermissions();
+  const userId = useAuthStore((s) => s.user?.id);
+  return (
+    <RecordAttachments
+      queryKey={["purchase-invoices", invoiceId, "attachments"]}
+      api={attachmentsApi(invoiceId)}
+      canView
+      canUpload
+      canDelete={(att) => isAdmin() || (!!userId && att.uploadedBy === userId)}
+    />
+  );
+}
 
 interface CreateProps {
   open: boolean;
@@ -60,6 +91,9 @@ function PurchaseInvoiceCreateForm({ onDone }: { onDone: () => void }) {
   const [invoiceDate, setInvoiceDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<LineDraft[]>(() => [newLine()]);
+  // Uploaded once the invoice exists; a failed file doesn't undo the invoice.
+  const [files, setFiles] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
 
   // The storekeeper records items and quantities only: the finance manager sets
   // the currency, prices and discount when approving, so none is sent from here.
@@ -69,13 +103,24 @@ function PurchaseInvoiceCreateForm({ onDone }: { onDone: () => void }) {
   const handleSubmit = async () => {
     if (!canSubmit) return;
     try {
-      await create.mutateAsync({
+      const invoice = await create.mutateAsync({
         supplierId,
         warehouseId,
         ...(invoiceDate ? { invoiceDate } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
         items: valid.map((l) => ({ itemId: l.itemId, qty: toQty(l.qty)! })),
       });
+      if (files.length > 0 && invoice?.id) {
+        setUploading(true);
+        const failed: string[] = [];
+        for (const file of files) {
+          try { await warehouseOpsApi.uploadPurchaseInvoiceAttachment(invoice.id, file); } catch { failed.push(file.name); }
+        }
+        setUploading(false);
+        if (failed.length > 0) {
+          toast.error(`حُفظت الفاتورة، لكن تعذّر رفع: ${failed.join("، ")} — يمكن رفعها من تفاصيل الفاتورة.`);
+        }
+      }
       onDone();
     } catch {
       // Error handled by mutation
@@ -129,12 +174,19 @@ function PurchaseInvoiceCreateForm({ onDone }: { onDone: () => void }) {
           <Field label={t("warehouse.shared.notes")}>
             <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </Field>
+
+          <PendingAttachmentsPicker
+            files={files}
+            onChange={setFiles}
+            disabled={create.isPending || uploading}
+            hint="فاتورة المورد أو إشعار التسليم — صور أو PDF حتى 10MB. تُرفع بعد حفظ الفاتورة."
+          />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onDone}>{t("common.cancel")}</Button>
-          <Button onClick={handleSubmit} disabled={!canSubmit || create.isPending}>
-            {create.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            {t("common.save")}
+          <Button onClick={handleSubmit} disabled={!canSubmit || create.isPending || uploading}>
+            {(create.isPending || uploading) && <Loader2 className="h-4 w-4 animate-spin" />}
+            {uploading ? "جارٍ رفع المرفقات..." : t("common.save")}
           </Button>
         </DialogFooter>
     </>
@@ -359,6 +411,8 @@ export function PurchaseInvoiceDetailsDialog({ id, onClose }: DetailsProps) {
                 discountValue={invoice.discountValue}
                 total={priced ? invoice.total : undefined}
               />
+
+              <PurchaseInvoiceAttachments invoiceId={invoice.id} />
             </div>
           )}
 

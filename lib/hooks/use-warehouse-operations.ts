@@ -79,7 +79,9 @@ export function useStockBalances(params?: { warehouseId?: string; itemId?: strin
   });
 }
 
-export function useStockMovements(params?: PageParams & { warehouseId?: string; itemId?: string }) {
+export function useStockMovements(
+  params?: PageParams & { warehouseId?: string; itemId?: string; dateFrom?: string; dateTo?: string },
+) {
   return useQuery({
     queryKey: [K.stock, "movements", params],
     queryFn: () => warehouseOpsApi.getMovements(params),
@@ -103,7 +105,7 @@ export function useSetMinStock() {
 
 // ── Material requests ──
 export function useMaterialRequests(
-  params?: PageParams & { status?: MaterialRequestStatus; warehouseId?: string },
+  params?: PageParams & { status?: MaterialRequestStatus; warehouseId?: string; dateFrom?: string; dateTo?: string },
   enabled = true,
 ) {
   return useQuery({
@@ -139,8 +141,8 @@ export function useCreateMaterialRequest() {
 
 export function useApproveMaterialRequest() {
   return useOpMutation(
-    ({ id, items }: { id: string; items?: { itemId: string; approvedQty: number }[] }) =>
-      warehouseOpsApi.approveMaterialRequest(id, items),
+    ({ id, items, warehouseId }: { id: string; items?: { itemId: string; approvedQty: number }[]; warehouseId?: string }) =>
+      warehouseOpsApi.approveMaterialRequest(id, items, warehouseId),
     // Approval reserves stock.
     [K.materialRequests, K.stock],
     "approved",
@@ -175,6 +177,19 @@ export function useRejectMaterialRequest() {
   );
 }
 
+export function useConfirmMaterialRequestReceipt() {
+  return useOpMutation((id: string) => warehouseOpsApi.confirmMaterialRequestReceipt(id), [K.materialRequests], "done");
+}
+
+// Releases the reservation, so the stock view changes too.
+export function useDeclineMaterialRequest() {
+  return useOpMutation(
+    ({ id, reason }: { id: string; reason?: string }) => warehouseOpsApi.declineMaterialRequest(id, reason),
+    [K.materialRequests, K.stock],
+    "done",
+  );
+}
+
 export function useIssueMaterialRequest() {
   return useOpMutation(
     ({ id, items }: { id: string; items?: { itemId: string; issuedQty: number }[] }) =>
@@ -186,7 +201,9 @@ export function useIssueMaterialRequest() {
 
 // ── Purchase invoices ──
 export function usePurchaseInvoices(
-  params?: PageParams & { status?: PurchaseInvoiceStatus; supplierId?: string; warehouseId?: string },
+  params?: PageParams & {
+    status?: PurchaseInvoiceStatus; supplierId?: string; warehouseId?: string; dateFrom?: string; dateTo?: string;
+  },
   enabled = true,
 ) {
   return useQuery({

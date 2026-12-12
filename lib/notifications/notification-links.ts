@@ -28,7 +28,10 @@ export function resolveNotificationLink(
   // page); `link` stays on older notifications and as the fallback.
   const detailLink = typeof d.detailLink === "string" ? d.detailLink.trim() : "";
   if (detailLink.startsWith("/") && !detailLink.startsWith("//")) return detailLink;
-  const link = typeof d.link === "string" ? d.link.trim() : "";
+  let link = typeof d.link === "string" ? d.link.trim() : "";
+  // A prosthetics case link written with the API's path: the page lives under /clinic.
+  const apiCase = /^\/prosthetics\/cases\/([^/?#]+)(.*)$/.exec(link);
+  if (apiCase) link = `/clinic/prosthetics/${apiCase[1]}${apiCase[2]}`;
   // Appointment notifications saved before the server fixed its links point at
   // "/appointments/<id>", a route that doesn't exist (404) — sent to the
   // appointment the same way the new ones are instead.
@@ -40,6 +43,11 @@ export function resolveNotificationLink(
   // There is no dedicated appointment detail route (appointments open in a
   // dialog), so we land on "my-appointments".
   if (d.appointmentId) return `/clinic/my-appointments?appointmentId=${encodeURIComponent(d.appointmentId)}`;
+
+  // Warehouse documents open in a dialog over their list; each list also
+  // answers at /<list>/<id> with that document already open.
+  if (d.materialRequestId) return `/warehouse/material-requests/${encodeURIComponent(d.materialRequestId)}`;
+  if (d.purchaseInvoiceId) return `/warehouse/purchase-invoices/${encodeURIComponent(d.purchaseInvoiceId)}`;
 
   // The daily 8 a.m. reminder to finance that today's exchange rate is missing.
   if (d.type === "EXCHANGE_RATE_REMINDER") return "/warehouse/currencies";

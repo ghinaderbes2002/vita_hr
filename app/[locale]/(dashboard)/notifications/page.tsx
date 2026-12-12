@@ -79,6 +79,7 @@ const TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string; label:
   MAINTENANCE_COMPLETED: { icon: Wrench, color: "text-green-600", bg: "bg-green-100", label: "اكتملت الصيانة" },
   WAREHOUSE_UNIDENTIFIED_PART_PENDING: { icon: PackageSearch, color: "text-amber-600", bg: "bg-amber-100", label: "قطعة غير معرّفة" },
   WAREHOUSE_UNIDENTIFIED_PART_RESOLVED: { icon: PackageSearch, color: "text-blue-600", bg: "bg-blue-100", label: "بُتّ في قطعة غير معرّفة" },
+  PROSTHETICS_CASE_REJECTED: { icon: XCircle, color: "text-red-600", bg: "bg-red-100", label: "رُفضت حالة أطراف" },
   MATERIAL_REQUEST_SUBMITTED: { icon: ClipboardList, color: "text-amber-600", bg: "bg-amber-100", label: "طلب مواد بانتظار الاعتماد" },
   MATERIAL_REQUEST_STATUS_CHANGED: { icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-100", label: "تغيّرت حالة طلب مواد" },
   PATIENT_SURVEY_REQUIRED:        { icon: Star,          color: "text-amber-600",  bg: "bg-amber-100",  label: "استبيان رضا مطلوب" },

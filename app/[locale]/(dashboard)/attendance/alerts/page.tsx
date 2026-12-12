@@ -121,8 +121,9 @@ export default function AttendanceAlertsPage() {
     ...(activeTab === "all" ? {} : { status: activeTab }),
     ...(debouncedSearch ? { search: debouncedSearch } : {}),
   };
-  const { data: allData, isLoading: allLoading } = useAttendanceAlerts(queryParams);
-  const { data: teamData, isLoading: teamLoading } = useMyTeamAlerts(queryParams);
+  // Only the list this viewer actually sees is fetched.
+  const { data: allData, isLoading: allLoading } = useAttendanceAlerts(queryParams, !isDirectManager);
+  const { data: teamData, isLoading: teamLoading } = useMyTeamAlerts(queryParams, !!isDirectManager);
   const data = isDirectManager ? teamData : allData;
   const isLoading = isDirectManager ? teamLoading : allLoading;
   const { data: employeesData } = useEmployeesBasicList();

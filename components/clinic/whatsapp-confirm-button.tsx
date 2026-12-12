@@ -31,6 +31,8 @@ interface WhatsappConfirmButtonProps {
   iconOnly?: boolean;
   /** Why the button is off, shown in its tooltip instead of the generic reason. */
   disabledReason?: string;
+  /** Called once WhatsApp has been opened with the message. */
+  onSent?: () => void;
 }
 
 /**
@@ -47,6 +49,7 @@ export function WhatsappConfirmButton({
   size = "sm",
   iconOnly = false,
   disabledReason,
+  onSent,
 }: WhatsappConfirmButtonProps) {
   const name = (patientName ?? "").trim();
   const url = whatsappChatUrl(
@@ -69,7 +72,9 @@ export function WhatsappConfirmButton({
           : disabledReason ?? "لا يوجد رقم هاتف لهذا المريض"
       }
       onClick={() => {
-        if (url) window.open(url, "_blank", "noopener,noreferrer");
+        if (!url) return;
+        window.open(url, "_blank", "noopener,noreferrer");
+        onSent?.();
       }}
       className={cn(
         "gap-2 border-green-300 text-green-700 hover:bg-green-50 hover:text-green-800",

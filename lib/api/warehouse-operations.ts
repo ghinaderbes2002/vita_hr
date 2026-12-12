@@ -1,4 +1,6 @@
 import { apiClient } from "./client";
+import { toUploadableImage } from "@/lib/utils/heic";
+import type { RecordAttachment } from "@/components/shared/record-attachments";
 import { unwrap, unwrapList, WarehouseItem, Warehouse, WarehouseSupplier, WarehouseCurrency } from "./warehouse";
 
 // Warehouse service — the operational side: stock, documents and reports.
@@ -10,7 +12,7 @@ export type MovementType =
   | "TRANSFER_OUT" | "TRANSFER_IN" | "RETURN_OUT" | "RETURN_IN";
 export type MaterialRequestStatus =
   | "SUBMITTED" | "APPROVED" | "PARTIALLY_APPROVED" | "REJECTED"
-  | "PARTIALLY_ISSUED" | "ISSUED" | "CANCELLED";
+  | "PARTIALLY_ISSUED" | "ISSUED" | "RECEIVED" | "CANCELLED";
 /** CANCEL_REQUESTED: the warehouse manager asked to cancel; the finance manager decides. */
 export type PurchaseInvoiceStatus = "DRAFT" | "APPROVED" | "POSTED" | "CANCEL_REQUESTED" | "REJECTED" | "CANCELLED";
 export type DiscountType = "PERCENT" | "FIXED";
@@ -24,7 +26,7 @@ export type QuotationLineType = "ITEM" | "SERVICE" | "SESSION" | "CUSTOM";
 export type SalesInvoiceStatus = "DRAFT" | "APPROVED" | "CANCELLED";
 
 export const MATERIAL_REQUEST_STATUSES: MaterialRequestStatus[] = [
-  "SUBMITTED", "APPROVED", "PARTIALLY_APPROVED", "REJECTED", "PARTIALLY_ISSUED", "ISSUED", "CANCELLED",
+  "SUBMITTED", "APPROVED", "PARTIALLY_APPROVED", "REJECTED", "PARTIALLY_ISSUED", "ISSUED", "RECEIVED", "CANCELLED",
 ];
 export const PURCHASE_INVOICE_STATUSES: PurchaseInvoiceStatus[] = ["DRAFT", "APPROVED", "POSTED", "CANCEL_REQUESTED", "REJECTED", "CANCELLED"];
 export const TRANSFER_STATUSES: StockTransferStatus[] = ["IN_TRANSIT", "COMPLETED", "CANCELLED"];
@@ -142,7 +144,8 @@ export interface MaterialRequestLine {
 export interface MaterialRequest {
   id: string;
   documentNo?: string | null;
-  warehouseId: string;
+  /** Empty until the storekeeper picks the warehouse at approval. */
+  warehouseId?: string | null;
   warehouse?: WarehouseRef | null;
   status: MaterialRequestStatus;
   referenceType?: string | null;
@@ -150,6 +153,11 @@ export interface MaterialRequest {
   departmentId?: string | null;
   notes?: string | null;
   rejectionReason?: string | null;
+  /** Who asked for it — only they confirm receipt or decline a partial approval. */
+  requestedByUserId?: string | null;
+  createdByUserId?: string | null;
+  /** Set when the requester confirmed they got the material (status RECEIVED). */
+  receivedAt?: string | null;
   items: MaterialRequestLine[];
   /** When / by whom the approver last revised the request's lines. */
   editedAt?: string | null;
@@ -173,7 +181,8 @@ export interface ReviseMaterialRequestDto {
 }
 
 export interface CreateMaterialRequestDto {
-  warehouseId: string;
+  /** Left out by the requester: the storekeeper picks the warehouse at approval. */
+  warehouseId?: string;
   referenceType?: string;
   referenceId?: string;
   departmentId?: string;
@@ -532,7 +541,7 @@ export const warehouseOpsApi = {
   },
 
   getMovements: async (
-    params?: PageParams & { warehouseId?: string; itemId?: string },
+    params?: PageParams & { warehouseId?: string; itemId?: string; dateFrom?: string; dateTo?: string },
   ): Promise<Paginated<StockMovement>> => {
     const { data } = await apiClient.get(`${base}/stock/movements`, { params });
     return unwrapPage(data);
@@ -566,7 +575,7 @@ export const warehouseOpsApi = {
 
   // ── Material requests ──
   getMaterialRequests: async (
-    params?: PageParams & { status?: MaterialRequestStatus; warehouseId?: string },
+    params?: PageParams & { status?: MaterialRequestStatus; warehouseId?: string; dateFrom?: string; dateTo?: string },
   ): Promise<Paginated<MaterialRequest>> => {
     const { data } = await apiClient.get(`${base}/material-requests`, { params });
     return unwrapPage(data);
@@ -590,11 +599,16 @@ export const warehouseOpsApi = {
 
   // Without `items` the backend approves the full requested quantity, capped
   // by what is actually available (which may yield PARTIALLY_APPROVED).
+  // `warehouseId` is needed when the request came without one: the storekeeper picks it here.
   approveMaterialRequest: async (
     id: string,
     items?: { itemId: string; approvedQty: number }[],
+    warehouseId?: string,
   ): Promise<MaterialRequest> => {
-    const { data } = await apiClient.post(`${base}/material-requests/${id}/approve`, items ? { items } : {});
+    const { data } = await apiClient.post(`${base}/material-requests/${id}/approve`, {
+      ...(items ? { items } : {}),
+      ...(warehouseId ? { warehouseId } : {}),
+    });
     return unwrap(data);
   },
 
@@ -626,6 +640,19 @@ export const warehouseOpsApi = {
     return unwrap(data);
   },
 
+  // The requester confirms they got what was issued: ISSUED → RECEIVED.
+  confirmMaterialRequestReceipt: async (id: string): Promise<MaterialRequest> => {
+    const { data } = await apiClient.post(`${base}/material-requests/${id}/confirm-receipt`, {});
+    return unwrap(data);
+  },
+
+  // The requester turns down a partial approval: the reserved stock is released
+  // and the request ends as CANCELLED, with the reason.
+  declineMaterialRequest: async (id: string, reason?: string): Promise<MaterialRequest> => {
+    const { data } = await apiClient.post(`${base}/material-requests/${id}/decline`, reason ? { reason } : {});
+    return unwrap(data);
+  },
+
   // Without `items` everything approved is issued.
   issueMaterialRequest: async (
     id: string,
@@ -637,7 +664,9 @@ export const warehouseOpsApi = {
 
   // ── Purchase invoices ──
   getPurchaseInvoices: async (
-    params?: PageParams & { status?: PurchaseInvoiceStatus; supplierId?: string; warehouseId?: string },
+    params?: PageParams & {
+      status?: PurchaseInvoiceStatus; supplierId?: string; warehouseId?: string; dateFrom?: string; dateTo?: string;
+    },
   ): Promise<Paginated<PurchaseInvoice>> => {
     const { data } = await apiClient.get(`${base}/purchase-invoices`, { params });
     return unwrapPage(data);
@@ -646,6 +675,33 @@ export const warehouseOpsApi = {
   getPurchaseInvoice: async (id: string): Promise<PurchaseInvoice> => {
     const { data } = await apiClient.get(`${base}/purchase-invoices/${id}`);
     return unwrap(data);
+  },
+
+  // Attachments (the supplier's invoice scan, delivery note…), at any stage of the invoice.
+  listPurchaseInvoiceAttachments: async (id: string): Promise<RecordAttachment[]> => {
+    const { data } = await apiClient.get(`${base}/purchase-invoices/${id}/attachments`);
+    const d = data?.data ?? data;
+    return Array.isArray(d) ? d : [];
+  },
+
+  uploadPurchaseInvoiceAttachment: async (id: string, file: File): Promise<RecordAttachment> => {
+    const form = new FormData();
+    form.append("file", await toUploadableImage(file));
+    const { data } = await apiClient.post(`${base}/purchase-invoices/${id}/attachments`, form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return data?.data ?? data;
+  },
+
+  downloadPurchaseInvoiceAttachment: async (id: string, attachmentId: string): Promise<Blob> => {
+    const response = await apiClient.get(`${base}/purchase-invoices/${id}/attachments/${attachmentId}/download`, {
+      responseType: "blob",
+    });
+    return response.data;
+  },
+
+  removePurchaseInvoiceAttachment: async (id: string, attachmentId: string): Promise<void> => {
+    await apiClient.delete(`${base}/purchase-invoices/${id}/attachments/${attachmentId}`);
   },
 
   createPurchaseInvoice: async (dto: CreatePurchaseInvoiceDto): Promise<PurchaseInvoice> => {

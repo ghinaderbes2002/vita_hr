@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Loader2 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
@@ -15,12 +15,14 @@ import { Button } from "@/components/ui/button";
 import { ActionGuard } from "@/components/permissions/action-guard";
 import { PERMISSIONS } from "@/lib/permissions/catalog";
 import {
-  useApproveMaterialRequest, useCreateMaterialRequest, useIssueMaterialRequest,
+  useApproveMaterialRequest, useConfirmMaterialRequestReceipt, useCreateMaterialRequest,
+  useDeclineMaterialRequest, useIssueMaterialRequest,
   useMaterialRequest, useMaterialRequestOptions, useRejectMaterialRequest, useReviseMaterialRequest,
 } from "@/lib/hooks/use-warehouse-operations";
 import { MaterialRequestLine } from "@/lib/api/warehouse-operations";
-import type { Warehouse, WarehouseItem } from "@/lib/api/warehouse";
+import type { WarehouseItem } from "@/lib/api/warehouse";
 import { usePermissions } from "@/lib/hooks/use-permissions";
+import { useAuthStore } from "@/lib/stores/auth-store";
 import { filledLines, ItemCombobox, LineDraft, LineItemsEditor, newLine } from "./line-items-editor";
 import { useEmployeeName } from "@/components/features/cashbox/cashbox-shared";
 import {
@@ -64,42 +66,26 @@ function MaterialRequestCreateForm({ onDone }: { onDone: () => void }) {
   const lookups = useWarehouseLookups();
   const create = useCreateMaterialRequest();
 
-  const [warehouseId, setWarehouseId] = useState("");
+  // No warehouse here: the requester picks a category then the item, and the
+  // storekeeper decides which warehouse it comes from when approving.
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<LineDraft[]>(() => [newLine()]);
 
   // Without the warehouse pages' permissions (an employee who only asks for
-  // material), the lists come from the form's own route instead.
-  const optWarehouses = useMaterialRequestOptions("", !browse);
-  const optItems = useMaterialRequestOptions(warehouseId, !browse && !!warehouseId);
-  const warehouses = browse
-    ? lookups.warehouses
-    : (optWarehouses.data?.warehouses ?? []).map((w) => ({ ...w, isActive: true }) as Warehouse);
-  const items = browse ? lookups.items : ((optItems.data?.items ?? []) as WarehouseItem[]);
-
-  // Filled from the chosen warehouse, so once one is picked only its items are
-  // offered — those it holds at zero too, since a request may wait for restock.
-  // The form's own route already sends only the chosen warehouse's items.
-  const browsed = useWarehouseStockItems(browse ? warehouseId : "", items, lines);
-  const stock = browse ? browsed : {
-    offeredItems: items,
-    // Lines are cleared on a warehouse change (below), so none can be left over.
-    unavailable: [] as WarehouseItem[],
-    settled: !warehouseId || !optItems.isFetching,
-    loading: !!warehouseId && optItems.isFetching,
-    empty: !!warehouseId && !optItems.isFetching && items.length === 0,
-  };
+  // material), the catalog comes from the form's own route instead.
+  const opts = useMaterialRequestOptions("", !browse);
+  const items = (browse ? lookups.items : ((opts.data?.items ?? []) as WarehouseItem[]))
+    .filter((i) => i.isActive !== false);
+  const loading = !browse && opts.isLoading;
 
   const valid = filledLines(lines);
   // Items or notes — either one is enough (a request can describe what's needed in words).
-  const canSubmit = !!warehouseId && (valid.length > 0 || !!notes.trim())
-    && stock.settled && stock.unavailable.length === 0;
+  const canSubmit = valid.length > 0 || !!notes.trim();
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
     try {
       await create.mutateAsync({
-        warehouseId,
         ...(notes.trim() ? { notes: notes.trim() } : {}),
         ...(valid.length > 0 ? { items: valid.map((l) => ({ itemId: l.itemId, requestedQty: toQty(l.qty)! })) } : {}),
       });
@@ -115,39 +101,28 @@ function MaterialRequestCreateForm({ onDone }: { onDone: () => void }) {
           <DialogTitle>{t("warehouse.materialRequests.add")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          <Field label={t("warehouse.shared.warehouse")} required>
-            <OptionSelect
-              value={warehouseId}
-              onChange={(v) => {
-                setWarehouseId(v);
-                // The form's own route can't name an item of another warehouse,
-                // so lines picked there would be left nameless — start over.
-                if (!browse && v !== warehouseId) setLines([newLine()]);
-              }}
-              placeholder={t("warehouse.shared.selectWarehouse")}
-              options={warehouseOptions(warehouses, true)}
-            />
-          </Field>
           <Field label={t("warehouse.shared.items")}>
-            <WarehouseStockEmpty show={stock.empty} text="لا توجد أصناف في هذا المستودع." />
-            <WarehouseStockLoading show={stock.loading} />
+            <WarehouseStockLoading show={loading} />
+            <WarehouseStockEmpty show={!loading && items.length === 0} text="لا توجد أصناف متاحة للطلب." />
             <LineItemsEditor
               lines={lines}
               onChange={setLines}
-              items={stock.offeredItems}
+              items={items}
+              withCategory
               qtyLabel={t("warehouse.materialRequests.requestedQty")}
             />
-            <UnavailableItemsNotice items={stock.unavailable} />
           </Field>
           <Field label={t("warehouse.shared.notes")}>
             <Textarea
-              rows={2}
+              rows={3}
+              // Grows with the text up to a cap, then scrolls.
+              className="max-h-40 overflow-auto"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="إذا لم تجد الصنف، اكتب هنا ما تحتاجه"
             />
           </Field>
-          {!!warehouseId && valid.length === 0 && !notes.trim() && (
+          {valid.length === 0 && !notes.trim() && (
             <p className="text-xs text-muted-foreground">أضف صنفاً واحداً على الأقل، أو اكتب ما تحتاجه في الملاحظات.</p>
           )}
         </div>
@@ -179,8 +154,10 @@ export function MaterialRequestDetailsDialog({ id, onClose }: DetailsProps) {
 
 function MaterialRequestDetails({ id, onClose }: DetailsProps) {
   const t = useTranslations();
+  // The dialog renders in a portal outside the page's dir, so the table is told its direction.
+  const dir = useLocale() === "ar" ? "rtl" : "ltr";
   const fmt = useWarehouseFormat();
-  const { warehouseName, itemName, itemSku, items } = useWarehouseLookups();
+  const { warehouseName, itemName, itemSku, items, warehouses } = useWarehouseLookups();
   const { data: request, isLoading } = useMaterialRequest(id ?? "");
   const nameOfUser = useEmployeeName();
   const revise = useReviseMaterialRequest();
@@ -192,10 +169,17 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
   const approve = useApproveMaterialRequest();
   const reject = useRejectMaterialRequest();
   const issue = useIssueMaterialRequest();
+  const confirmReceipt = useConfirmMaterialRequestReceipt();
+  const decline = useDeclineMaterialRequest();
+  const [declineOpen, setDeclineOpen] = useState(false);
+  const userId = useAuthStore((s) => s.user?.id);
 
   const [mode, setMode] = useState<Mode>("view");
   const [qtys, setQtys] = useState<Record<string, string>>({});
   const [rejectOpen, setRejectOpen] = useState(false);
+  // A request sent without a warehouse gets one here, from the storekeeper, at approval.
+  const [approveWarehouseId, setApproveWarehouseId] = useState("");
+  const needsWarehouse = !request?.warehouseId;
 
   const remainingToIssue = (l: MaterialRequestLine) =>
     Math.max(0, Number(l.approvedQty ?? 0) - Number(l.issuedQty ?? 0));
@@ -247,9 +231,11 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
     if (entries.length === 0) return;
     try {
       if (mode === "approve") {
+        if (needsWarehouse && !approveWarehouseId) return;
         await approve.mutateAsync({
           id: request.id,
           items: entries.map((e) => ({ itemId: e.itemId, approvedQty: e.qty })),
+          ...(needsWarehouse ? { warehouseId: approveWarehouseId } : {}),
         });
       } else {
         await issue.mutateAsync({
@@ -267,6 +253,12 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
   const canApprove = status === "SUBMITTED";
   const canIssue = status === "APPROVED" || status === "PARTIALLY_APPROVED" || status === "PARTIALLY_ISSUED";
   const busy = approve.isPending || issue.isPending || revise.isPending;
+  // The requester's own two steps: confirm what was handed over, or turn down
+  // a partial approval (its reservation is released) before anything is issued.
+  const requesterId = request?.requestedByUserId ?? request?.createdByUserId;
+  const isRequester = !!userId && !!requesterId && requesterId === userId;
+  const canConfirmReceipt = isRequester && status === "ISSUED";
+  const canDecline = isRequester && status === "PARTIALLY_APPROVED";
 
   return (
     <>
@@ -284,7 +276,21 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
             <DialogLoading />
           ) : (
             <div className="space-y-4">
-              {mode !== "view" && <FrozenWarehouseNotice warehouseIds={[request.warehouseId]} />}
+              {mode !== "view" && (
+                <FrozenWarehouseNotice warehouseIds={[request.warehouseId ?? (approveWarehouseId || null)]} />
+              )}
+
+              {mode === "approve" && needsWarehouse && (
+                <Field label={t("warehouse.shared.warehouse")} required>
+                  <OptionSelect
+                    value={approveWarehouseId}
+                    onChange={setApproveWarehouseId}
+                    placeholder={t("warehouse.shared.selectWarehouse")}
+                    options={warehouseOptions(warehouses, true)}
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">لم يحدد مقدّم الطلب مستودعاً — اختر المستودع الذي ستُصرف منه المواد.</p>
+                </Field>
+              )}
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <DetailItem label={t("warehouse.shared.warehouse")}>
@@ -298,11 +304,11 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
                       : request.referenceType}
                   </DetailItem>
                 )}
-                {request.notes && (
-                  <DetailItem label={t("warehouse.shared.notes")}>{request.notes}</DetailItem>
-                )}
                 {request.rejectionReason && (
                   <DetailItem label={t("warehouse.shared.reason")}>{request.rejectionReason}</DetailItem>
+                )}
+                {request.receivedAt && (
+                  <DetailItem label="تأكيد الاستلام">{fmt.dateTime(request.receivedAt)}</DetailItem>
                 )}
                 {request.editedAt && (
                   <DetailItem label="عُدّل الطلب">
@@ -324,7 +330,7 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
                 </p>
               )}
 
-              <div className="rounded-md border">
+              <div className="rounded-md border" dir={dir}>
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -376,6 +382,16 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
                 </Table>
               </div>
 
+              {/* Under the lines: notes may run long, so they scroll in their own box. */}
+              {request.notes && (
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">{t("warehouse.shared.notes")}</p>
+                  <div className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-md border bg-muted/30 p-3 text-sm">
+                    {request.notes}
+                  </div>
+                </div>
+              )}
+
               {mode === "revise" && (
                 <Field label="إضافة بنود">
                   <WarehouseStockLoading show={addStock.loading} />
@@ -395,6 +411,18 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
             {mode === "view" ? (
               <>
                 <Button variant="outline" onClick={onClose}>{t("warehouse.shared.close")}</Button>
+                {canDecline && (
+                  <Button variant="destructive" onClick={() => setDeclineOpen(true)}>رفض الاعتماد الجزئي</Button>
+                )}
+                {canConfirmReceipt && (
+                  <Button
+                    disabled={confirmReceipt.isPending}
+                    onClick={() => request && confirmReceipt.mutate(request.id)}
+                  >
+                    {confirmReceipt.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                    تأكيد الاستلام
+                  </Button>
+                )}
                 {/* Approve, reject and issue all sit behind the one approve permission. */}
                 <ActionGuard permission={PERMISSIONS.WAREHOUSE_MATERIAL_REQUESTS.APPROVE}>
                   {canApprove && (
@@ -414,7 +442,10 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
             ) : (
               <>
                 <Button variant="outline" onClick={() => setMode("view")}>{t("common.cancel")}</Button>
-                <Button onClick={handleConfirm} disabled={busy || (mode === "revise" && !canSaveRevision)}>
+                <Button
+                  onClick={handleConfirm}
+                  disabled={busy || (mode === "revise" && !canSaveRevision) || (mode === "approve" && needsWarehouse && !approveWarehouseId)}
+                >
                   {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                   {mode === "approve" ? t("warehouse.shared.approve")
                     : mode === "revise" ? "حفظ التعديل"
@@ -425,6 +456,22 @@ function MaterialRequestDetails({ id, onClose }: DetailsProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ReasonDialog
+        open={declineOpen}
+        onOpenChange={setDeclineOpen}
+        title="رفض الاعتماد الجزئي — تُلغى الطلبية وتُفكّ الكميات المحجوزة"
+        isPending={decline.isPending}
+        onConfirm={async (reason) => {
+          if (!request) return;
+          try {
+            await decline.mutateAsync({ id: request.id, reason: reason || undefined });
+            setDeclineOpen(false);
+          } catch {
+            // Error handled by mutation
+          }
+        }}
+      />
 
       <ReasonDialog
         open={rejectOpen}

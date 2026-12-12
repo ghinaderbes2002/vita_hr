@@ -957,7 +957,12 @@ export function EmployeeDialog({ open, onOpenChange, employee, defaultInterviewE
                         </FormControl>
                         <SelectContent>
                           {allEmployees
-                            .filter((emp: any) => emp.id !== employee?.id)
+                            // Only working employees can be a manager; the one already
+                            // set stays listed so an old record still shows it.
+                            .filter((emp: any) =>
+                              emp.id !== employee?.id
+                              && (!emp.employmentStatus || emp.employmentStatus === "ACTIVE" || emp.employmentStatus === "ON_LEAVE"
+                                || emp.id === field.value))
                             .map((emp: any) => (
                               <SelectItem key={emp.id} value={emp.id}>
                                 {emp.firstNameAr} {emp.lastNameAr}

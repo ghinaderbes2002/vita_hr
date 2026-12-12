@@ -21,7 +21,7 @@ import { StockBalance } from "@/lib/api/warehouse-operations";
 import { ItemCombobox } from "@/components/features/warehouse/line-items-editor";
 import { AdjustStockDialog, MinStockDialog, StockTarget } from "@/components/features/warehouse/stock-dialogs";
 import {
-  ALL, FrozenWarehouseNotice, OptionSelect, useWarehouseFormat, useWarehouseLookups, warehouseOptions,
+  ALL, DateRange, DateRangeFilter, dateRangeParams, FrozenWarehouseNotice, OptionSelect, useWarehouseFormat, useWarehouseLookups, warehouseOptions,
 } from "@/components/features/warehouse/shared";
 
 const LIMIT = 20;
@@ -42,6 +42,8 @@ function StockContent() {
   const [warehouseFilter, setWarehouseFilter] = useState(ALL);
   const [itemFilter, setItemFilter] = useState("");
   const [page, setPage] = useState(1);
+  // Balances are as of now; only the movements tab has dates to filter by.
+  const [dates, setDates] = useState<DateRange>({ from: "", to: "" });
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [minOpen, setMinOpen] = useState(false);
   const [target, setTarget] = useState<StockTarget | undefined>();
@@ -50,7 +52,7 @@ function StockContent() {
   const itemId = itemFilter || undefined;
 
   const { data: balances = [], isLoading: balancesLoading } = useStockBalances({ warehouseId, itemId });
-  const { data: movements, isLoading: movementsLoading } = useStockMovements({ warehouseId, itemId, page, limit: LIMIT });
+  const { data: movements, isLoading: movementsLoading } = useStockMovements({ warehouseId, itemId, ...dateRangeParams(dates), page, limit: LIMIT });
   const { data: lowStock = [], isLoading: lowLoading } = useLowStock({ warehouseId });
 
   // A balance row does not say what its minimum is — only the low-stock list
@@ -201,6 +203,9 @@ function StockContent() {
         </TabsContent>
 
         <TabsContent value="movements" className="mt-4">
+          <div className="mb-3">
+            <DateRangeFilter value={dates} onChange={(r) => { setDates(r); setPage(1); }} />
+          </div>
           <div className="rounded-md border">
             <Table>
               <TableHeader>
